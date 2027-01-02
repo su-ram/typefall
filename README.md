@@ -79,7 +79,8 @@ cd macos
 | `chrome/` | Chrome 확장 (MV3) |
 | `windows/` | Windows(Electron) 데스크톱 앱 — 트레이, 전역 키 감지(uiohook), 화면별 투명 오버레이 |
 | `shared/typefall-core.js` | 효과 엔진 (캔버스 2D, 의존성 없음) — Chrome 확장과 Windows 앱이 같은 코드를 사용 |
-| `tools/` | 아이콘 생성기, 엔진 테스트 (`node tools/test-core.js`) |
+| `art/` | 픽셀 효과 그림(PNG)과 규칙 — [art/README.md](art/README.md) |
+| `tools/` | 아이콘 생성기, 엔진 테스트 (`node tools/test-core.js`), 픽셀 그림 변환기, 효과 미리보기(`preview.html`) |
 
 ## 라이선스
 
