@@ -119,7 +119,9 @@ for (const m of T.NATURE_KINDS) {
   tf.setOptions({ specialKey: 'KeyJ' });
   check('지정 키 → 효과', tf.key('KeyJ'), true); check('효과 발생', tf.xmas.active, true); check('다른 키는 무시', tf.key('KeyK'), false); }
 // 저장된 효과 id: 지워졌거나 꺼진 효과는 기본(눈)으로
-check('normMode: 삭제·꺼진·빈 값 → snow, 나머지는 그대로', ['paperplane', 'ribbon', undefined, 'off', 'sakura'].map(T.normMode).join(), 'snow,snow,snow,off,sakura');
+check('normMode: 삭제·꺼진·빈 값 → snow, 나머지는 그대로', ['paperplane', 'ribbon', undefined, 'off', 'random', 'sakura'].map(T.normMode).join(), 'snow,snow,snow,off,random,sakura');
+{ const on = T.enabledEffects().map((e) => e.id), seen = new Set(); for (let i = 0; i < 2000; i++) seen.add(T.randomEffect());
+  check('랜덤: 켜진 효과만, 빠짐없이 나옴', [...seen].sort().join(), on.sort().join()); }
 // 효과 메타데이터(내부용): 모든 효과가 정의돼 있고 enabled 만 목록에 나온다
 { const ids = T.EFFECTS.map((e) => e.id), known = ['snow', 'stars', ...T.NATURE_KINDS];
   check('메타데이터에 모든 효과가 있음', known.every((k) => ids.includes(k)) && ids.every((k) => known.includes(k)), true);

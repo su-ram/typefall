@@ -773,6 +773,13 @@ final class App: NSObject, NSApplicationDelegate {
             if !ok { fails += 1 }
             print(ok ? "PASS" : "FAIL", "화면 효과 선택=\(name)  체크=\(got)")
         }
+        var picked = Set<String>()
+        for _ in 0..<300 { click("화면 효과", "랜덤"); picked.insert(effectiveFxMode) }   // 다시 고를 때마다 새로 뽑는다
+        do {
+            let want = Set(fxModes.filter { $0.enabled }.map { $0.key }), got = checked("화면 효과"), ok = got == ["랜덤"] && picked == want
+            if !ok { fails += 1 }
+            print(ok ? "PASS" : "FAIL", "랜덤  체크=\(got)  나온 효과 \(picked.count)/\(want.count)개")
+        }
         let xmasTitle = "특별 효과"
         func xmasState() -> NSControl.StateValue? { item.menu?.items.first(where: { $0.title == xmasTitle })?.state }
         for _ in 0..<3 {
@@ -875,9 +882,9 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// 화면 효과는 off / snow / stars 중 하나만. (이전 버전의 fxSnow/fxStars 설정이 있으면 한 번 변환)
+    /// 화면 효과는 off / random / 효과 하나 중 하나만. (이전 버전의 fxSnow/fxStars 설정이 있으면 한 번 변환)
     var fxMode: String {
-        if let m = defaults.string(forKey: "fxMode") { return m == "off" || fxModes.contains(where: { $0.key == m && $0.enabled }) ? m : "off" }
+        if let m = defaults.string(forKey: "fxMode") { return m == "off" || m == "random" || fxModes.contains(where: { $0.key == m && $0.enabled }) ? m : "off" }
         return defaults.bool(forKey: "fxStars") ? "stars" : (defaults.bool(forKey: "fxSnow") ? "snow" : "off")
     }
     /// 저장된 이모티콘 (비어 있으면 기본값, 여러 글자면 첫 글자 덩어리만)
@@ -887,8 +894,17 @@ final class App: NSObject, NSApplicationDelegate {
         let raw = defaults.string(forKey: "fxDensity") ?? "보통"
         return fxDensityLegacy[raw] ?? raw
     }
+    /// '랜덤': 켜진 효과 중 하나를 실행할 때와 랜덤을 고를 때 뽑는다 (저장값은 random 그대로)
+    var randomPick: String? = nil
+    func rerollRandom() { randomPick = fxModes.filter { $0.enabled }.randomElement()?.key ?? "snow" }
+    /// 실제로 내릴 효과 (random 이면 뽑아 둔 효과)
+    var effectiveFxMode: String {
+        guard fxMode == "random" else { return fxMode }
+        if randomPick == nil { rerollRandom() }
+        return randomPick ?? "snow"
+    }
     func applyFx() {
-        let m = fxMode
+        let m = effectiveFxMode
         let wantSnow = m == "snow", wantStars = m == "stars", wantXmas = xmasOn || specialKey != nil   // 특별 효과 키가 있으면 폭죽 레이어가 필요
         let wantNat: FallKind? = FallKind(rawValue: m).flatMap { $0 == .snow || $0 == .stars ? nil : $0 }
         let structureChanged = fx.snowOn != wantSnow || fx.starsOn != wantStars || fx.xmasOn != wantXmas || fx.natKind != wantNat
@@ -903,7 +919,7 @@ final class App: NSObject, NSApplicationDelegate {
         updateIcon()
     }
     func updateIcon() {
-        let sym = ["snow": "snowflake", "emoji": "face.smiling", "stars": "sparkles", "clover": "leaf", "leaves": "leaf.fill", "sakura": "camera.macro", "bubble": "circle.dotted", "paws": "pawprint", "money": "banknote", "cherry": "heart.fill", "sports": "basketball", "fastfood": "fork.knife"][fxMode] ?? "moon.zzz"
+        let sym = ["snow": "snowflake", "emoji": "face.smiling", "stars": "sparkles", "clover": "leaf", "leaves": "leaf.fill", "sakura": "camera.macro", "bubble": "circle.dotted", "paws": "pawprint", "money": "banknote", "cherry": "heart.fill", "sports": "basketball", "fastfood": "fork.knife"][effectiveFxMode] ?? "moon.zzz"
         // 메뉴바 높이(약 24pt) 안에서 낼 수 있는 가장 큰 크기로 그린다
         let cfg = NSImage.SymbolConfiguration(pointSize: 22, weight: .regular)
         let img = NSImage(systemSymbolName: sym, accessibilityDescription: "Typefall")?.withSymbolConfiguration(cfg)
@@ -920,7 +936,7 @@ final class App: NSObject, NSApplicationDelegate {
         m.addItem(.separator())
         let fxMenu = NSMenu()
         let curFx = fxMode
-        for m in [FxMode(key: "off", title: "끄기")] + fxModes where m.enabled { // 하나만 선택 가능. enabled:false 인 효과는 목록에서 뺀다
+        for m in [FxMode(key: "off", title: "끄기"), FxMode(key: "random", title: "랜덤")] + fxModes where m.enabled { // 하나만 선택 가능. enabled:false 인 효과는 목록에서 뺀다
             let i = NSMenuItem(title: m.title, action: #selector(pickFxMode(_:)), keyEquivalent: "")
             i.target = self; i.representedObject = m.key; i.state = m.key == curFx ? .on : .off
             fxMenu.addItem(i)
@@ -981,6 +997,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     @objc func pickFxMode(_ s: NSMenuItem) {
+        if s.representedObject as? String == "random" { rerollRandom() }
         defaults.set(s.representedObject as? String, forKey: "fxMode")
         applyFx(); buildMenu()
     }

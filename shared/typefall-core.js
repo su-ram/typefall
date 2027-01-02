@@ -474,7 +474,9 @@
   ];
   const enabledEffects = () => EFFECTS.filter((e) => e.enabled);
   /** 저장된 효과 id 확인. 지워졌거나 꺼진 효과를 가리키면 기본(눈)으로 바꾼다 */
-  const normMode = (m) => (m === 'off' || enabledEffects().some((e) => e.id === m) ? m : 'snow');
+  const normMode = (m) => (m === 'off' || m === 'random' || enabledEffects().some((e) => e.id === m) ? m : 'snow');
+  /** '랜덤'일 때 쓸 효과 하나를 켜진 효과 중에서 뽑는다 (엔진의 mode 에는 뽑은 id 를 넘긴다) */
+  const randomEffect = () => pick(enabledEffects()).id;
   class Falling {
     constructor(kind) {
       this.kind = kind === true ? 'stars' : kind === false || !kind ? 'snow' : kind;
@@ -690,7 +692,7 @@
     }
   }
 
-  const api = { DEFAULT_EMOJI, firstEmoji, Typefall, TypingTracker, WordTrigger, Falling, Christmas, buildSprites, EMOJIS, NATURE_KINDS, EFFECTS, enabledEffects, normMode, TINTS, DENSITY, DENSITY_LEGACY, normDensity, XMAS_PATTERNS };
+  const api = { DEFAULT_EMOJI, firstEmoji, Typefall, TypingTracker, WordTrigger, Falling, Christmas, buildSprites, EMOJIS, NATURE_KINDS, EFFECTS, enabledEffects, normMode, randomEffect, TINTS, DENSITY, DENSITY_LEGACY, normDensity, XMAS_PATTERNS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Typefall = api;
 })(typeof self !== 'undefined' ? self : this);

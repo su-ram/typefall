@@ -8,6 +8,9 @@
   const DEFAULTS = { mode: 'snow', tint: 'default', density: 'm', xmas: true, specialKey: '', specialKeyLabel: '', emoji: TF.DEFAULT_EMOJI };
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let settings = { ...DEFAULTS };
+  // '랜덤': 페이지를 열 때와 랜덤을 새로 고를 때 효과 하나를 뽑는다 (저장값은 'random' 그대로)
+  let randomPick = null;
+  const options = () => ({ ...settings, mode: settings.mode === 'random' ? (randomPick = randomPick || TF.randomEffect()) : settings.mode });
 
   const frameWord = new TF.WordTrigger(); // iframe 용(자체 감지)
   const isPassword = (el) => el && el.tagName === 'INPUT' && el.type === 'password';
@@ -21,7 +24,7 @@
     (document.documentElement || document.body).appendChild(canvas);
     ctx = canvas.getContext('2d');
     tf = new TF.Typefall({ W: innerWidth, H: innerHeight, dpr: Math.min(devicePixelRatio || 1, 2) });
-    tf.setOptions(settings);
+    tf.setOptions(options());
     fit();
     addEventListener('resize', fit);
   }
@@ -67,11 +70,12 @@
   });
 
   try {
-    chrome.storage.sync.get(DEFAULTS, (v) => { settings = { ...DEFAULTS, ...v, mode: TF.normMode(v.mode) }; if (tf) tf.setOptions(settings); });
+    chrome.storage.sync.get(DEFAULTS, (v) => { settings = { ...DEFAULTS, ...v, mode: TF.normMode(v.mode) }; if (tf) tf.setOptions(options()); });
     chrome.storage.onChanged.addListener((ch) => {
       for (const k in ch) settings[k] = ch[k].newValue;
       settings.mode = TF.normMode(settings.mode);
-      if (tf) tf.setOptions(settings);
+      if (ch.mode) randomPick = null;
+      if (tf) tf.setOptions(options());
       if (!settings.xmas) frameWord.reset();
     });
     chrome.runtime.onMessage.addListener((m) => { if (m && m.type === 'preview-xmas') onXmas(); });
