@@ -3,10 +3,6 @@ const T = require('../shared/typefall-core.js');
 let fails = 0;
 const check = (n, got, want) => { const ok = typeof want === 'function' ? want(got) : got === want; if (!ok) fails++; console.log(ok ? 'PASS' : 'FAIL', n, '→', got); };
 
-// 0. 크롬 확장은 공용 엔진의 사본을 저장소에 함께 둔다 → 다르면 실패. 맞추기: cp shared/typefall-core.js chrome/typefall-core.js
-{ const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8').replace(/\r\n/g, '\n');
-  check('chrome/typefall-core.js 가 shared 와 같음', read('chrome/typefall-core.js') === read('shared/typefall-core.js'), true); }
-
 // 가짜 캔버스(그리기 호출만 흡수)
 const ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
 const createCanvas = (w, h) => ({ width: w, height: h, getContext: () => ctx });
@@ -118,16 +114,12 @@ for (const m of T.NATURE_KINDS) {
   check('기본: 지정 키 없음 → 반응 없음', tf.key('KeyJ'), false);
   tf.setOptions({ specialKey: 'KeyJ' });
   check('지정 키 → 효과', tf.key('KeyJ'), true); check('효과 발생', tf.xmas.active, true); check('다른 키는 무시', tf.key('KeyK'), false); }
-// 저장된 효과 id: 지워졌거나 꺼진 효과는 기본(눈)으로
-check('normMode: 삭제·꺼진·빈 값 → snow, 나머지는 그대로', ['paperplane', 'ribbon', undefined, 'off', 'random', 'sakura'].map(T.normMode).join(), 'snow,snow,snow,off,random,sakura');
-{ const on = T.enabledEffects().map((e) => e.id), seen = new Set(); for (let i = 0; i < 2000; i++) seen.add(T.randomEffect());
-  check('랜덤: 켜진 효과만, 빠짐없이 나옴', [...seen].sort().join(), on.sort().join()); }
 // 효과 메타데이터(내부용): 모든 효과가 정의돼 있고 enabled 만 목록에 나온다
 { const ids = T.EFFECTS.map((e) => e.id), known = ['snow', 'stars', ...T.NATURE_KINDS];
   check('메타데이터에 모든 효과가 있음', known.every((k) => ids.includes(k)) && ids.every((k) => known.includes(k)), true);
   check('enabledEffects 는 enabled 만', T.enabledEffects().every((e) => e.enabled) && T.enabledEffects().length === T.EFFECTS.filter((e) => e.enabled).length, true);
   check('모든 효과에 ko/en 이름', T.EFFECTS.every((e) => e.ko && e.en), true); }
-// 배포 버전: 맥·윈도우·크롬이 같은 버전이어야 한다
+// 배포 버전: 맥과 윈도우가 같은 버전이어야 한다
 { const V = require('./version.js'), list = V.read();
   check('모든 파일의 버전이 같음', V.same(list) ? 'ok' : list.map((x) => `${x.file}=${x.version}`).join(' '), 'ok'); }
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');

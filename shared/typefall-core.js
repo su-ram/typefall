@@ -1,7 +1,7 @@
 /*
  * Typefall core — 타자 칠 때 화면에 내리는 효과 엔진 (캔버스 2D, 의존성 없음)
  *   눈 / 별가루(윤슬 반짝임) / 네잎클로버 / 낙엽 / 벚꽃 / 비눗방울 / 고양이 발자국 / 크리스마스(빨강·초록 크로세트 폭죽 + 이모지)
- * 브라우저(Chrome 확장·데모)에서는 전역 `Typefall`, Node에서는 module.exports.
+ * 브라우저(Windows 앱 화면·미리보기)에서는 전역 `Typefall`, Node에서는 module.exports.
  * 좌표는 CSS px, y는 아래로 증가. 맥 앱(Swift)의 로직과 같은 상수를 쓴다.
  * 프라이버시: 키 "내용"은 쓰지 않는다. WordTrigger는 물리 키 위치(event.code)의
  * 진행 상태만 가지며 아무것도 저장·전송하지 않는다.
@@ -473,10 +473,6 @@
     { id: 'billiard', ko: '당구공', en: 'Pool balls', enabled: false },
   ];
   const enabledEffects = () => EFFECTS.filter((e) => e.enabled);
-  /** 저장된 효과 id 확인. 지워졌거나 꺼진 효과를 가리키면 기본(눈)으로 바꾼다 */
-  const normMode = (m) => (m === 'off' || m === 'random' || enabledEffects().some((e) => e.id === m) ? m : 'snow');
-  /** '랜덤'일 때 쓸 효과 하나를 켜진 효과 중에서 뽑는다 (엔진의 mode 에는 뽑은 id 를 넘긴다) */
-  const randomEffect = () => pick(enabledEffects()).id;
   class Falling {
     constructor(kind) {
       this.kind = kind === true ? 'stars' : kind === false || !kind ? 'snow' : kind;
@@ -692,7 +688,7 @@
     }
   }
 
-  const api = { DEFAULT_EMOJI, firstEmoji, Typefall, TypingTracker, WordTrigger, Falling, Christmas, buildSprites, EMOJIS, NATURE_KINDS, EFFECTS, enabledEffects, normMode, randomEffect, TINTS, DENSITY, DENSITY_LEGACY, normDensity, XMAS_PATTERNS };
+  const api = { DEFAULT_EMOJI, firstEmoji, Typefall, TypingTracker, WordTrigger, Falling, Christmas, buildSprites, EMOJIS, NATURE_KINDS, EFFECTS, enabledEffects, TINTS, DENSITY, DENSITY_LEGACY, normDensity, XMAS_PATTERNS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Typefall = api;
 })(typeof self !== 'undefined' ? self : this);
