@@ -36,7 +36,7 @@ func hex(_ v: UInt32) -> CGColor {
     CGColor(srgbRed: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
 }
 
-/// 픽셀 효과: 그림은 저장소의 art/ 가 원본이고, 앱 안의 pixel-art.json 을 실행할 때 읽는다 (Windows·Chrome 과 같은 자료).
+/// 픽셀 효과: 그림은 저장소의 art/ 가 원본이고, 앱 안의 pixel-art.json 을 실행할 때 읽는다 (Windows 와 같은 자료).
 /// 글자 하나가 점 하나: '.' = 투명, 0~f = 팔레트 번호. 프레임마다 size×size 글자.
 struct PixelEffect: Decodable {
     let ko: String, en: String, enabled: Bool

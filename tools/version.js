@@ -11,7 +11,6 @@ const PLACES = [
   ['macos/build.sh', '^VER="\\$\\{1:-', 1],
   ['windows/package.json', '^  "version": "', 1],
   ['windows/package-lock.json', '"name": "typefall-windows",\\r?\\n\\s+"version": "', 2],
-  ['chrome/manifest.json', '^  "version": "', 1],
 ];
 
 /** 찾은 버전 목록 [{ file, version }]. 자리가 모자라거나 많으면 version 은 null */

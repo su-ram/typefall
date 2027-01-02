@@ -1,5 +1,5 @@
 // art/ 의 픽셀 그림(PNG)을 공용 엔진 안에 넣는다:  node tools/build-art.js
-//   shared/typefall-core.js 의 표시줄 사이를 새로 쓰고, chrome/typefall-core.js 를 같은 내용으로 맞춘다.
+//   shared/typefall-core.js 의 표시줄 사이를 새로 쓴다.
 //   맥 앱이 읽는 macos/pixel-art.json 도 같은 자료로 쓴다.
 //   그림 규칙은 art/README.md. 외부 패키지를 쓰지 않는다.
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -97,7 +97,7 @@ if (require.main === module) {
   try {
     const core = path.join(ROOT, 'shared/typefall-core.js'), art = load();
     const out = inject(fs.readFileSync(core, 'utf8').replace(/\r\n/g, '\n'), art);
-    fs.writeFileSync(core, out); fs.writeFileSync(path.join(ROOT, 'chrome/typefall-core.js'), out);
+    fs.writeFileSync(core, out);
     fs.writeFileSync(path.join(ROOT, 'macos/pixel-art.json'), macJson(art));
     for (const [id, e] of Object.entries(art.effects)) console.log(`${id} (${e.ko}): 그림 ${e.sprites.length}개, 프레임 ${e.sprites.flat().length}장${e.enabled ? '' : ', 메뉴에 숨김'}`);
   } catch (e) { console.error(e.message); process.exit(1); }
