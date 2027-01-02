@@ -70,7 +70,7 @@ extension PixelArt {
 }
 
 /// 눈/별가루: 위에서 생성되어 아래로만 떨어진다 (레이어 좌표는 y가 위로 증가 → 아래로 = y 감소)
-enum FallKind: String, CaseIterable { case snow, stars, emoji, clover, leaves, sakura, bubble, paws, money, cherry, sports, fastfood, pixel }
+enum FallKind: String, CaseIterable { case snow, stars, emoji, clover, sakura, bubble, paws, money, pixel }
 
 final class SnowField {
     final class Flake { let layer = CALayer(); let glint = CALayer(); var x = 0.0, y = 0.0, vy = 0.0, phase = 0.0, drift = 0.0, spin = 0.0, rot0 = 0.0, tw = 0.0, d = 0.0, age = 0.0, alpha = 1.0, popT: Double? = nil, popAt: Double? = nil
@@ -79,7 +79,7 @@ final class SnowField {
     final class Dust { let layer = CALayer(); var y = 0.0, vy = 0.0, life = 0.0, maxLife = 1.0, alpha = 1.0 }
     let root = CALayer()
     let size: CGSize
-    let kind: FallKind       // stars: 반짝이는 별가루(회전 + 깜빡임 + 윤슬 + 꼬리 가루), snow: 눈송이, clover/leaves/sakura: 자연물
+    let kind: FallKind       // stars: 반짝이는 별가루(회전 + 깜빡임 + 윤슬 + 꼬리 가루), snow: 눈송이, clover/sakura: 자연물
     var stars: Bool { kind == .stars }
     /// 종류별 설정 — shared/typefall-core.js 의 FALL 과 같은 값.
     /// fade = 나타나는 시간(초), popAt = 화면 높이의 이 비율까지 내려오면 커지며 터짐
@@ -100,13 +100,9 @@ final class SnowField {
         case .snow: return Cfg(max: 70, size: 6...14, vy: 55...100, drift: 6...20, spin: -1.5...1.5)
         case .stars: return Cfg(max: 50, size: 9...17, vy: 45...85, drift: 6...20, spin: -1.5...1.5)
         case .clover: return Cfg(max: 40, size: 11...18, vy: 40...80, drift: 15...30, spin: -1...1, rot: true)
-        case .leaves: return Cfg(max: 40, size: 16...28, vy: 50...95, drift: 30...60, spin: -2...2, rot: true, flip: true)
         case .sakura: return Cfg(max: 70, size: 9...16, vy: 30...60, drift: 25...50, spin: -1.5...1.5, rot: true, flip: true)
         case .bubble: return Cfg(max: 30, size: 14...30, vy: 25...55, drift: 20...40, spin: 0...0, alpha: 0.6...0.95, fade: 0.25, popAt: 0.9)
         case .money: return Cfg(max: 40, size: 20...32, vy: 50...95, drift: 30...60, spin: -1.5...1.5, rot: true, flip: true)
-        case .sports: return Cfg(max: 30, size: 16...26, vy: 45...90, drift: 10...25, spin: -2...2, rot: true)
-        case .fastfood: return Cfg(max: 30, size: 18...28, vy: 45...90, drift: 15...35, spin: -1.5...1.5, rot: true)
-        case .cherry: return Cfg(max: 35, size: 16...26, vy: 45...90, drift: 15...35, spin: -1.5...1.5, rot: true)
         case .paws: return Cfg(max: 40, size: 14...24, vy: 40...80, drift: 8...20, spin: -0.3...0.3, alpha: 0.6...0.9, rot: true)
         }
     }
@@ -223,12 +219,11 @@ let fxDensityLegacy: [String: String] = ["아주 조금": "조금", "아주 많�
 let defaultEmoji = "🐱"
 
 /// 화면 효과 메타데이터 (내부용, 코드로만 관리). 메뉴 목록은 여기서 만든다.
-/// enabled = false 로 두면 메뉴에서 빠지고, 저장된 설정이 그 효과를 가리키면 끄기로 취급한다.
+/// enabled = false 로 두면 메뉴에서 빠지고, 저장된 설정이 그 효과를 가리키면 눈을 내린다.
 struct FxMode { let key: String; let title: String; var enabled = true }
 let fxModes: [FxMode] = [
-    FxMode(key: "snow", title: "눈"), FxMode(key: "emoji", title: "이모티콘"), FxMode(key: "stars", title: "별가루"), FxMode(key: "clover", title: "네잎클로버"), FxMode(key: "leaves", title: "낙엽"),
+    FxMode(key: "snow", title: "눈"), FxMode(key: "emoji", title: "이모티콘"), FxMode(key: "stars", title: "별가루"), FxMode(key: "clover", title: "네잎클로버"),
     FxMode(key: "sakura", title: "벚꽃"), FxMode(key: "bubble", title: "비눗방울"), FxMode(key: "paws", title: "고양이 발자국"), FxMode(key: "money", title: "지폐"),
-    FxMode(key: "cherry", title: "체리"), FxMode(key: "sports", title: "스포츠 공"), FxMode(key: "fastfood", title: "패스트푸드"),
 ] + pixelArt.effects.sorted { $0.key < $1.key }.map { FxMode(key: $0.key, title: $0.value.ko, enabled: $0.value.enabled) }
 
 final class ScreenFX {
@@ -238,7 +233,7 @@ final class ScreenFX {
     var previewUntil = 0.0
     var density = 1.0
     var snowOn = false, starsOn = false
-    var natKind: FallKind? = nil          // clover / leaves / sakura 중 하나 (켜져 있을 때)
+    var natKind: FallKind? = nil          // snow·stars 가 아닌 효과 하나 (켜져 있을 때)
     var natPixel: String? = nil           // natKind == .pixel 일 때 픽셀 효과 id
     var natFields: [SnowField] = []
     let natImages: [FallKind: [CGImage]], glintImage: CGImage
@@ -294,16 +289,13 @@ final class ScreenFX {
         return (stars, specks)
     }
 
-    /// 자연물 이미지(색상 옵션과 무관, 고유 색): 네잎클로버 / 낙엽(단풍잎·둥근 잎) / 벚꽃잎, 그리고 윤슬용 흰 십자 반짝임
+    /// 자연물 이미지(색상 옵션과 무관, 고유 색): 네잎클로버 / 벚꽃잎 등, 그리고 윤슬용 흰 십자 반짝임
     static func makeNature() -> (images: [FallKind: [CGImage]], glint: CGImage) {
         func glow(_ c: CGContext, _ rgb: UInt32, _ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat, _ a: CGFloat) {
             let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [hex(rgb).copy(alpha: a)!, hex(rgb).copy(alpha: 0)!] as CFArray, locations: [0, 1])!
             c.drawRadialGradient(g, startCenter: CGPoint(x: cx, y: cy), startRadius: 0, endCenter: CGPoint(x: cx, y: cy), endRadius: r, options: [])
         }
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-        // 좌표를 JS 시안과 같게 쓰려고 y 를 뒤집어 그린다
-        func flipped(_ draw: @escaping (CGContext) -> Void) -> CGImage { makeImage(40) { c in c.translateBy(x: 20, y: 20); c.scaleBy(x: 1, y: -1); c.setLineJoin(.round); c.setLineCap(.round); draw(c) } }
-        func darker(_ rgb: UInt32, _ k: CGFloat) -> CGColor { CGColor(srgbRed: CGFloat((rgb >> 16) & 255) * k / 255, green: CGFloat((rgb >> 8) & 255) * k / 255, blue: CGFloat(rgb & 255) * k / 255, alpha: 1) }
         func heart(_ c: CGContext, _ rgb: UInt32) {
             c.setFillColor(hex(rgb)); c.beginPath(); c.move(to: pt(0, -2))
             c.addCurve(to: pt(-9, -14), control1: pt(-4, -5), control2: pt(-10, -7)); c.addCurve(to: pt(0, -14), control1: pt(-8, -19), control2: pt(-2, -19))
@@ -316,24 +308,6 @@ final class ScreenFX {
             for k in 0..<4 { c.saveGState(); c.rotate(by: CGFloat(k) * .pi / 2); heart(c, UInt32(rgb)); c.restoreGState() }
             glow(c, 0xFFFFFF, 0, 0, 4, 0.25)
         } }
-        func ginkgo(_ rgb: UInt32) -> CGImage { flipped { c in   // 은행잎(참고 이미지): 넓은 부채꼴 + 위쪽 좁고 깊은 갈라짐 + 물결 가장자리 + 촘촘한 부채살 잎맥 + 길게 휜 잎자루
-            func leaf() {
-                c.beginPath(); c.move(to: pt(0, 9))
-                c.addCurve(to: pt(-18.5, 2), control1: pt(-5, 7), control2: pt(-13, 5)); c.addCurve(to: pt(-17, -6.5), control1: pt(-20.5, -1), control2: pt(-19.5, -4)); c.addCurve(to: pt(-8, -13.5), control1: pt(-14.5, -9.5), control2: pt(-11.5, -12))
-                c.addCurve(to: pt(-1.2, -14.5), control1: pt(-5.5, -15), control2: pt(-3, -15.8)); c.addLine(to: pt(0, -4.5)); c.addLine(to: pt(1.2, -14.5))
-                c.addCurve(to: pt(8, -13.5), control1: pt(3, -15.8), control2: pt(5.5, -15)); c.addCurve(to: pt(17, -6.5), control1: pt(11.5, -12), control2: pt(14.5, -9.5)); c.addCurve(to: pt(18.5, 2), control1: pt(19.5, -4), control2: pt(20.5, -1))
-                c.addCurve(to: pt(0, 9), control1: pt(13, 5), control2: pt(5, 7)); c.closePath()
-            }
-            c.setStrokeColor(darker(rgb, 0.9)); c.setLineWidth(1.5); c.beginPath(); c.move(to: pt(0, 9)); c.addQuadCurve(to: pt(-1.6, 19.5), control: pt(1.4, 15)); c.strokePath()   // 잎자루
-            leaf(); c.setFillColor(hex(rgb)); c.fillPath()
-            c.saveGState(); leaf(); c.clip()
-            glow(c, 0xFFFFFF, 0, -2, 15, 0.45)                       // 가운데는 연하게
-            leaf(); c.setStrokeColor(darker(rgb, 0.82).copy(alpha: 0.3)!); c.setLineWidth(3.4); c.strokePath()   // 가장자리는 살짝 진하게
-            c.setStrokeColor(darker(rgb, 0.82)); c.setLineWidth(0.5); c.beginPath()   // 부채살 잎맥
-            for k in -7...7 { let a = CGFloat(k) * 0.215; if abs(a) < 0.04 { continue }; c.move(to: pt(0, 9)); c.addLine(to: pt(sin(a) * 21, 2 - cos(a) * 17.5)) }
-            c.strokePath(); c.restoreGState()
-        } }
-        let leaves = [0xFBD88A, 0xF7C95C, 0xF2B544, 0xEFA23A, 0xE8B94A, 0xD9B24A].map { ginkgo(UInt32($0)) }   // 낙엽은 은행잎만
         let petals = [(0xFF9DBB, 0xFFE3EC), (0xFFB3CB, 0xFFF0F5), (0xFFC2D6, 0xFFFFFF)].map { (a, b) in makeImage(24) { c in
             c.translateBy(x: 12, y: 12); c.setFillColor(hex(UInt32(a))); c.beginPath(); c.move(to: pt(0, 10))
             c.addCurve(to: pt(-2, -11), control1: pt(-9, 4), control2: pt(-8, -9)); c.addLine(to: pt(0, -8)); c.addLine(to: pt(2, -11))
@@ -351,123 +325,6 @@ final class ScreenFX {
             for px in [-12.0, 12.0] { c.fillEllipse(in: CGRect(x: px - 1.6, y: -1.6, width: 3.2, height: 3.2)) }
         } }
         let notes = [note(0x8FD19E, 0x3E8E5A), note(0xF5D98A, 0xB9892A), note(0x9CC7F0, 0x3F6FA8), note(0xF2B8C6, 0xB0536B)]
-        // 체리: 두 알이 줄기로 이어지고 잎이 달림
-        let cherry = makeImage(40) { c in
-            c.translateBy(x: 20, y: 20); c.setLineCap(.round); c.setLineJoin(.round)
-            c.setStrokeColor(hex(0x4E7F2E)); c.setLineWidth(1.6); c.beginPath()
-            c.move(to: pt(-6, 6)); c.addCurve(to: pt(4, -14), control1: pt(-7, -4), control2: pt(-2, -11))
-            c.move(to: pt(8, 8)); c.addCurve(to: pt(4, -14), control1: pt(8, -2), control2: pt(7, -9)); c.strokePath()
-            c.setFillColor(hex(0x4CBF5A)); c.setStrokeColor(hex(0x2E8B3E)); c.setLineWidth(1); c.beginPath(); c.move(to: pt(4, -14))
-            c.addCurve(to: pt(17, -14), control1: pt(8, -19), control2: pt(16, -18)); c.addCurve(to: pt(4, -14), control1: pt(13, -9), control2: pt(7, -10)); c.closePath(); c.drawPath(using: .fillStroke)
-            for (cx, cy) in [(-6.0, 9.0), (8.0, 11.0)] {
-                c.setFillColor(hex(0xD81B3A)); c.setStrokeColor(hex(0x9E1128)); c.setLineWidth(1.2)
-                c.addEllipse(in: CGRect(x: cx - 8, y: cy - 8, width: 16, height: 16)); c.drawPath(using: .fillStroke)
-                glow(c, 0xFF8C96, CGFloat(cx - 2.5), CGFloat(cy - 3), 6.5, 0.6)
-                c.setFillColor(CGColor(gray: 1, alpha: 0.6)); c.fillEllipse(in: CGRect(x: cx - 5.2, y: cy - 4.4, width: 4, height: 2.4))
-            }
-        }
-        // 스포츠 공(농구·럭비·야구·테니스를 한 효과로 묶음). 이미지는 y가 위로 증가하므로 반사광은 +y 쪽
-        func ball(_ base: UInt32, _ edge: UInt32, _ details: (CGContext) -> Void) -> CGImage { makeImage(40) { c in
-            c.translateBy(x: 20, y: 20); c.setLineJoin(.round); c.setLineCap(.round)
-            let circle = CGRect(x: -16, y: -16, width: 32, height: 32)
-            c.setFillColor(hex(base)); c.fillEllipse(in: circle)
-            c.saveGState(); c.addEllipse(in: circle); c.clip(); details(c); glow(c, 0xFFFFFF, -6, 7, 13, 0.4); c.restoreGState()
-            c.setStrokeColor(hex(edge)); c.setLineWidth(1.4); c.strokeEllipse(in: circle)
-        } }
-        let basketball = ball(0xF08A24, 0x9A4F0E) { c in
-            c.setStrokeColor(hex(0x3A2210)); c.setLineWidth(1.5)
-            c.beginPath(); c.move(to: pt(0, -16)); c.addLine(to: pt(0, 16)); c.move(to: pt(-16, 0)); c.addLine(to: pt(16, 0)); c.strokePath()
-            c.beginPath(); c.addArc(center: pt(-19, 0), radius: 14, startAngle: -1.0, endAngle: 1.0, clockwise: false); c.strokePath()
-            c.beginPath(); c.addArc(center: pt(19, 0), radius: 14, startAngle: .pi - 1.0, endAngle: .pi + 1.0, clockwise: false); c.strokePath()
-        }
-        let rugby = makeImage(40) { c in
-            c.translateBy(x: 20, y: 20); c.setLineJoin(.round); c.setLineCap(.round)
-            func body() { c.beginPath(); c.move(to: pt(-18, 0)); c.addQuadCurve(to: pt(18, 0), control: pt(0, -17)); c.addQuadCurve(to: pt(-18, 0), control: pt(0, 17)); c.closePath() }
-            body(); c.setFillColor(hex(0xA0602E)); c.fillPath()
-            c.saveGState(); body(); c.clip()
-            c.setStrokeColor(hex(0xFFFFFF)); c.setLineWidth(2)
-            for sx in [-11.0, 11.0] { c.beginPath(); c.move(to: pt(CGFloat(sx), -9)); c.addLine(to: pt(CGFloat(sx), 9)); c.strokePath() }
-            glow(c, 0xFFDCAA, -4, 6, 14, 0.4); c.restoreGState()
-            c.setStrokeColor(hex(0xFFFFFF)); c.setLineWidth(1.4); c.beginPath(); c.move(to: pt(-6, 0)); c.addLine(to: pt(6, 0))
-            for tx in [-4.0, -1.3, 1.4, 4.0] { c.move(to: pt(CGFloat(tx), -2.4)); c.addLine(to: pt(CGFloat(tx), 2.4)) }
-            c.strokePath()
-            body(); c.setStrokeColor(hex(0x5E3213)); c.setLineWidth(1.4); c.strokePath()
-        }
-        let baseball = ball(0xF7F4EA, 0xB9B3A0) { c in
-            c.setStrokeColor(hex(0xD32F2F)); c.setLineWidth(1.2)
-            for sgn in [-1.0, 1.0] {
-                let cx = CGFloat(sgn * 17), a0 = CGFloat(sgn < 0 ? -1.05 : Double.pi - 1.05)
-                c.beginPath(); c.addArc(center: pt(cx, 0), radius: 11, startAngle: a0, endAngle: a0 + 2.1, clockwise: false); c.strokePath()
-                for k in 0...6 {   // 바늘땀
-                    let a = a0 + 0.35 * CGFloat(k), px = cx + cos(a) * 11, py = sin(a) * 11, nx = cos(a), ny = sin(a)
-                    c.beginPath(); c.move(to: pt(px - nx * 2.2, py - ny * 2.2)); c.addLine(to: pt(px + nx * 2.2, py + ny * 2.2)); c.strokePath()
-                }
-            }
-        }
-        let tennis = ball(0xD4E84A, 0x8FA21E) { c in
-            c.setStrokeColor(hex(0xFFFFFF)); c.setLineWidth(2.2)
-            c.strokeEllipse(in: CGRect(x: -15 - 17, y: 9 - 17, width: 34, height: 34)); c.strokeEllipse(in: CGRect(x: 15 - 17, y: -9 - 17, width: 34, height: 34))
-        }
-        let sports = [basketball, rugby, baseball, tennis]
-        // 패스트푸드(햄버거·피자·감자튀김·콜라를 한 효과로 묶음). 좌표는 JS 시안과 같게 쓰려고 y 를 뒤집는다
-        func rrect(_ c: CGContext, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ r: CGFloat, _ fill: UInt32, _ stroke: UInt32, _ lw: CGFloat = 1.1) {
-            c.addPath(CGPath(roundedRect: CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0), cornerWidth: r, cornerHeight: r, transform: nil))
-            c.setFillColor(hex(fill)); c.setStrokeColor(hex(stroke)); c.setLineWidth(lw); c.drawPath(using: .fillStroke)
-        }
-        let burger = flipped { c in
-            rrect(c, -15, 10, 15, 16.5, 3.5, 0xD89445, 0xA86A22)    // 아랫빵
-            rrect(c, -16, 4, 16, 10.5, 3, 0x6B3E26, 0x42240F)       // 패티
-            rrect(c, -14, 2.5, 14, 5.5, 1.5, 0xE8473A, 0xB02A20)    // 토마토
-            c.beginPath(); c.move(to: pt(-15, 1)); for q in [pt(15, 1), pt(15, 3.5), pt(10, 3.5), pt(7, 7.5), pt(4, 3.5), pt(-15, 3.5)] { c.addLine(to: q) }; c.closePath()   // 치즈
-            c.setFillColor(hex(0xFFD23F)); c.setStrokeColor(hex(0xD9A416)); c.setLineWidth(1.1); c.drawPath(using: .fillStroke)
-            c.beginPath(); c.move(to: pt(-17, -1.5))                  // 양상추(물결)
-            for i in 0..<6 { c.addQuadCurve(to: pt(CGFloat(-17 + (i + 1) * 6), -1.5), control: pt(CGFloat(-17 + i * 6 + 3), i % 2 == 1 ? -4.5 : 3.5)) }
-            c.addLine(to: pt(17, 1.5)); c.addLine(to: pt(-17, 1.5)); c.closePath()
-            c.setFillColor(hex(0x6CC24A)); c.setStrokeColor(hex(0x3F8E28)); c.drawPath(using: .fillStroke)
-            c.beginPath(); c.move(to: pt(-16.5, -1)); c.addCurve(to: pt(16.5, -1), control1: pt(-17, -17), control2: pt(17, -17)); c.closePath()   // 윗빵
-            c.setFillColor(hex(0xE8A44E)); c.setStrokeColor(hex(0xA86A22)); c.drawPath(using: .fillStroke)
-            c.saveGState(); c.beginPath(); c.move(to: pt(-16.5, -1)); c.addCurve(to: pt(16.5, -1), control1: pt(-17, -17), control2: pt(17, -17)); c.closePath(); c.clip()
-            glow(c, 0xFFDC96, -5, -11, 10, 0.55); c.restoreGState()
-            c.setFillColor(hex(0xFFF4D6))
-            for (px, py) in [(-7.0, -9.0), (0.0, -12.0), (7.0, -9.0), (-3.0, -6.0), (4.0, -5.5), (-10.0, -5.0)] { c.fillEllipse(in: CGRect(x: px - 1.5, y: py - 0.8, width: 3, height: 1.6)) }   // 참깨
-        }
-        let pizza = flipped { c in
-            c.beginPath(); c.move(to: pt(-15, -9)); c.addLine(to: pt(15, -9)); c.addLine(to: pt(0, 17)); c.closePath()
-            c.setFillColor(hex(0xFFC93C)); c.setStrokeColor(hex(0xD9961A)); c.setLineWidth(1.4); c.drawPath(using: .fillStroke)
-            c.saveGState(); c.beginPath(); c.move(to: pt(-15, -9)); c.addLine(to: pt(15, -9)); c.addLine(to: pt(0, 17)); c.closePath(); c.clip()
-            glow(c, 0xFFEB96, -4, -3, 12, 0.5); c.restoreGState()
-            c.setFillColor(hex(0xD9382B)); c.setStrokeColor(hex(0x9E2018)); c.setLineWidth(1)   // 페퍼로니
-            for (px, py, r) in [(-5.5, -3.0, 4.0), (5.0, -1.0, 3.6), (0.0, 8.0, 3.0)] { c.addEllipse(in: CGRect(x: px - r, y: py - r, width: 2 * r, height: 2 * r)); c.drawPath(using: .fillStroke) }
-            c.setFillColor(hex(0x4CAF50)); for (px, py) in [(-9.0, -6.0), (9.0, -5.0), (2.0, 3.0), (-3.0, 4.0)] { c.fillEllipse(in: CGRect(x: px - 1.8, y: py - 1, width: 3.6, height: 2)) }   // 피망
-            c.beginPath(); c.move(to: pt(-17, -9)); c.addQuadCurve(to: pt(-11, -15), control: pt(-17, -15)); c.addLine(to: pt(11, -15)); c.addQuadCurve(to: pt(17, -9), control: pt(17, -15))
-            c.addQuadCurve(to: pt(14, -6), control: pt(17, -6)); c.addLine(to: pt(-14, -6)); c.addQuadCurve(to: pt(-17, -9), control: pt(-17, -6)); c.closePath()   // 도우 테두리
-            c.setFillColor(hex(0xE3A24F)); c.setStrokeColor(hex(0xA86A22)); c.setLineWidth(1.2); c.drawPath(using: .fillStroke)
-            c.setFillColor(CGColor(gray: 1, alpha: 0.45)); c.fillEllipse(in: CGRect(x: -13, y: -13.7, width: 10, height: 2.4))
-        }
-        let fries = flipped { c in
-            for (sx, top, ang) in [(-8.0, -16.0, -0.25), (-3.0, -18.0, -0.08), (2.0, -17.0, 0.1), (7.0, -15.0, 0.28), (-5.5, -13.0, 0.18), (4.5, -18.5, -0.15)] {   // 감자튀김
-                c.saveGState(); c.translateBy(x: CGFloat(sx), y: 2); c.rotate(by: CGFloat(ang))
-                c.setFillColor(hex(0xFFD54F)); c.setStrokeColor(hex(0xE0A81E)); c.setLineWidth(0.9)
-                c.addRect(CGRect(x: -1.8, y: top - 2, width: 3.6, height: 2 - top)); c.drawPath(using: .fillStroke); c.restoreGState()
-            }
-            c.beginPath(); c.move(to: pt(-11, 1)); c.addLine(to: pt(11, 1)); c.addLine(to: pt(9, 17)); c.addQuadCurve(to: pt(-9, 17), control: pt(0, 19)); c.closePath()   // 빨간 상자
-            c.setFillColor(hex(0xE53935)); c.setStrokeColor(hex(0xA8201D)); c.setLineWidth(1.2); c.drawPath(using: .fillStroke)
-            c.setStrokeColor(hex(0xFFFFFF)); c.setLineWidth(1.8); c.beginPath(); c.addArc(center: pt(0, 7), radius: 4, startAngle: 0.3, endAngle: .pi - 0.3, clockwise: false); c.strokePath()
-            c.setFillColor(CGColor(gray: 1, alpha: 0.28)); c.fillEllipse(in: CGRect(x: -7.9, y: 3, width: 2.8, height: 10))
-        }
-        let cola = flipped { c in
-            c.setStrokeColor(hex(0xE53935)); c.setLineWidth(2.4); c.beginPath(); c.move(to: pt(2, -9)); c.addLine(to: pt(7, -18.5)); c.strokePath()   // 빨대
-            c.setStrokeColor(hex(0xFFFFFF)); c.setLineDash(phase: 0, lengths: [2, 2.2]); c.beginPath(); c.move(to: pt(2, -9)); c.addLine(to: pt(7, -18.5)); c.strokePath(); c.setLineDash(phase: 0, lengths: [])
-            c.beginPath(); c.move(to: pt(-10.5, -6.5)); c.addLine(to: pt(10.5, -6.5)); c.addLine(to: pt(8, 17)); c.addQuadCurve(to: pt(-8, 17), control: pt(0, 18.5)); c.closePath()   // 컵
-            c.setFillColor(hex(0xD9342B)); c.setStrokeColor(hex(0x9E2018)); c.setLineWidth(1.2); c.drawPath(using: .fillStroke)
-            c.setFillColor(hex(0xFFFFFF)); c.beginPath(); c.move(to: pt(-9.8, 1)); c.addLine(to: pt(9.8, 1)); c.addLine(to: pt(8.9, 9)); c.addLine(to: pt(-8.9, 9)); c.closePath(); c.fillPath()   // 흰 띠 + 물결
-            c.setStrokeColor(hex(0xD9342B)); c.setLineWidth(1.6); c.beginPath(); c.move(to: pt(-6, 5.5)); c.addQuadCurve(to: pt(0, 5.5), control: pt(-3, 2.5)); c.addQuadCurve(to: pt(6, 5.5), control: pt(3, 8.5)); c.strokePath()
-            c.beginPath(); c.move(to: pt(-11, -8)); c.addQuadCurve(to: pt(11, -8), control: pt(0, -14.5)); c.closePath()   // 뚜껑
-            c.setFillColor(hex(0xF0F0F0)); c.setStrokeColor(hex(0xA8A8A8)); c.setLineWidth(1); c.drawPath(using: .fillStroke)
-            rrect(c, -12, -9, 12, -6, 0.5, 0xE0E0E0, 0xA8A8A8, 1)
-            c.setFillColor(CGColor(gray: 1, alpha: 0.3)); c.fillEllipse(in: CGRect(x: -7.8, y: 7, width: 2.6, height: 8))
-        }
-        let fastfood = [burger, pizza, fries, cola]
         let glint = makeImage(32) { c in
             glow(c, 0xFFFFFF, 16, 16, 8, 0.5); c.setFillColor(hex(0xFFFFFF)); c.beginPath()
             let pts = [pt(16, 32), pt(17.2, 17.2), pt(32, 16), pt(17.2, 14.8), pt(16, 0), pt(14.8, 14.8), pt(0, 16), pt(14.8, 17.2)]
@@ -499,7 +356,7 @@ final class ScreenFX {
             c.fillEllipse(in: CGRect(x: -7.5, y: -10, width: 15, height: 12))
             for (x, y) in [(-8.0, 4.0), (-3.0, 9.0), (3.0, 9.0), (8.0, 4.0)] { c.fillEllipse(in: CGRect(x: x - 3, y: y - 3.8, width: 6, height: 7.6)) }
         } }
-        return ([.clover: clovers, .leaves: leaves, .sakura: petals, .bubble: bubbles, .paws: paws, .money: notes, .cherry: [cherry], .sports: sports, .fastfood: fastfood], glint)
+        return ([.clover: clovers, .sakura: petals, .bubble: bubbles, .paws: paws, .money: notes], glint)
     }
 
     static func makeEmoji(_ e: String) -> CGImage {
@@ -655,7 +512,7 @@ final class App: NSObject, NSApplicationDelegate {
             try? SMAppService.mainApp.register()
         }
         let previewMode = CommandLine.arguments.first(where: { $0.hasPrefix("--fx-preview") }).map { String($0.dropFirst("--fx-preview".count)).trimmingCharacters(in: CharacterSet(charactersIn: "-")) }
-        if let pm = previewMode {   // --fx-preview[-stars|-clover|-leaves|-sakura|-retro]: 타자 없이 효과 시연 (숨긴 픽셀 효과도 볼 수 있다)
+        if let pm = previewMode {   // --fx-preview[-stars|-clover|-sakura|-garden|-retro]: 타자 없이 효과 시연 (숨긴 픽셀 효과도 볼 수 있다)
             fx.natPixel = pixelArt.effects[pm] == nil ? nil : pm
             fx.snowOn = pm.isEmpty || pm == "snow"; fx.starsOn = pm == "stars"; fx.natKind = fx.natPixel != nil ? .pixel : FallKind(rawValue: pm).flatMap { $0 == .snow || $0 == .stars ? nil : $0 }
             fx.rebuild()
@@ -716,7 +573,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     /// 화면 효과는 off / random / 효과 하나 중 하나만. (이전 버전의 fxSnow/fxStars 설정이 있으면 한 번 변환)
     var fxMode: String {
-        if let m = defaults.string(forKey: "fxMode") { return m == "off" || m == "random" || fxModes.contains(where: { $0.key == m && $0.enabled }) ? m : "off" }
+        if let m = defaults.string(forKey: "fxMode") { return m == "off" || m == "random" || fxModes.contains(where: { $0.key == m && $0.enabled }) ? m : "snow" }   // 지워졌거나 꺼진 효과가 저장돼 있으면 눈 (윈도우와 같음)
         return defaults.bool(forKey: "fxStars") ? "stars" : (defaults.bool(forKey: "fxSnow") ? "snow" : "off")
     }
     /// 저장된 이모티콘 (비어 있으면 기본값, 여러 글자면 첫 글자 덩어리만)
@@ -751,7 +608,7 @@ final class App: NSObject, NSApplicationDelegate {
         updateIcon()
     }
     func updateIcon() {
-        let sym = ["snow": "snowflake", "emoji": "face.smiling", "stars": "sparkles", "clover": "leaf", "leaves": "leaf.fill", "sakura": "camera.macro", "bubble": "circle.dotted", "paws": "pawprint", "money": "banknote", "cherry": "heart.fill", "sports": "basketball", "fastfood": "fork.knife", "garden": "camera.macro"][effectiveFxMode] ?? (fx.natPixel != nil ? "square.grid.3x3.fill" : "moon.zzz")
+        let sym = ["snow": "snowflake", "emoji": "face.smiling", "stars": "sparkles", "clover": "leaf", "sakura": "camera.macro", "bubble": "circle.dotted", "paws": "pawprint", "money": "banknote", "garden": "camera.macro"][effectiveFxMode] ?? (fx.natPixel != nil ? "square.grid.3x3.fill" : "moon.zzz")
         // 메뉴바 높이(약 24pt) 안에서 낼 수 있는 가장 큰 크기로 그린다
         let cfg = NSImage.SymbolConfiguration(pointSize: 22, weight: .regular)
         let img = NSImage(systemSymbolName: sym, accessibilityDescription: "Typefall")?.withSymbolConfiguration(cfg)
