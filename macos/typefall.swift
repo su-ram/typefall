@@ -37,29 +37,31 @@ func hex(_ v: UInt32) -> CGColor {
 }
 
 /// 픽셀 효과: 그림은 저장소의 art/ 가 원본이고, 앱 안의 pixel-art.json 을 실행할 때 읽는다 (Windows 와 같은 자료).
-/// 글자 하나가 점 하나: '.' = 투명, 0~f = 팔레트 번호. 프레임마다 size×size 글자.
+/// 글자 하나가 점 하나: '.' = 투명, 0~9a~z = 팔레트 번호. 프레임마다 size×size 글자.
 struct PixelEffect: Decodable {
     let ko: String, en: String, enabled: Bool
     let size: Int, dot: Int, frameMs: Int, max: Int
     let vy: [Double], drift: [Double]
+    let weights: [Int]          // 클수록 자주 나온다
+    let palette: [String]
     let sprites: [[String]]
 }
-struct PixelArt: Decodable { let palette: [String]; let effects: [String: PixelEffect] }
+struct PixelArt: Decodable { let effects: [String: PixelEffect] }
 /// 파일이 없거나 깨졌으면 픽셀 효과만 빠지고 나머지는 그대로 돈다
 let pixelArt: PixelArt = {
     guard let url = Bundle.main.url(forResource: "pixel-art", withExtension: "json"), let data = try? Data(contentsOf: url),
-          let art = try? JSONDecoder().decode(PixelArt.self, from: data) else { NSLog("Typefall: pixel-art.json 을 읽지 못했습니다"); return PixelArt(palette: [], effects: [:]) }
+          let art = try? JSONDecoder().decode(PixelArt.self, from: data) else { NSLog("Typefall: pixel-art.json 을 읽지 못했습니다"); return PixelArt(effects: [:]) }
     return art
 }()
 extension PixelArt {
     /// 그림마다 프레임 이미지 목록. 점 하나 = 이미지 1픽셀, 키우기는 레이어가 정수배로 한다
     func images(_ e: PixelEffect) -> [[CGImage]] {
-        let colors = palette.map { hex(UInt32($0.dropFirst(), radix: 16) ?? 0) }
+        let colors = e.palette.map { hex(UInt32($0.dropFirst(), radix: 16) ?? 0) }
         return e.sprites.map { $0.map { dots in
             let c = CGContext(data: nil, width: e.size, height: e.size, bitsPerComponent: 8, bytesPerRow: 0,
                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             for (i, ch) in dots.enumerated() {
-                guard let k = ch.hexDigitValue, k < colors.count else { continue }
+                guard let k = Int(String(ch), radix: 36), k < colors.count else { continue }
                 c.setFillColor(colors[k]); c.fill(CGRect(x: i % e.size, y: e.size - 1 - i / e.size, width: 1, height: 1))   // 그림은 위에서부터, 좌표는 아래에서부터
             }
             return c.makeImage()!
@@ -86,7 +88,7 @@ final class SnowField {
         var alpha: ClosedRange<Double> = 0.55...0.95
         var rot = false, flip = false, fade = 0.0, popAt: Double? = nil
     }
-    let pixel: PixelEffect?, pixelImages: [[CGImage]]   // kind == .pixel 일 때만
+    let pixel: PixelEffect?, pixelImages: [[CGImage]]   // kind == .pixel 일 때만. 자주 나오는 그림은 여러 번 들어 있다
     let scale: Double                                    // 화면 배율(1pt = 기기 픽셀 몇 개). 픽셀 그림을 기기 픽셀에 맞추는 데 쓴다
     var cfg: Cfg {
         switch kind {
@@ -118,7 +120,7 @@ final class SnowField {
 
     init(size: CGSize, kind: FallKind, pixel: PixelEffect? = nil, scale: CGFloat = 2) {
         self.size = size; self.kind = kind; self.pixel = pixel; self.scale = Double(scale)
-        pixelImages = pixel.map { pixelArt.images($0) } ?? []
+        pixelImages = pixel.map { e in zip(pixelArt.images(e), e.weights).flatMap { Array(repeating: $0, count: $1) } } ?? []
         root.frame = CGRect(origin: .zero, size: size)
     }
 
@@ -191,7 +193,7 @@ final class SnowField {
                     root.addSublayer(p.layer); dust.append(p)
                 }
             }
-            if f.y < -20 { f.layer.removeFromSuperlayer(); return true }
+            if f.y < -max(20, f.d / 2) { f.layer.removeFromSuperlayer(); return true }
             return false
         }
         dust.removeAll { p in
@@ -749,7 +751,7 @@ final class App: NSObject, NSApplicationDelegate {
         updateIcon()
     }
     func updateIcon() {
-        let sym = ["snow": "snowflake", "emoji": "face.smiling", "stars": "sparkles", "clover": "leaf", "leaves": "leaf.fill", "sakura": "camera.macro", "bubble": "circle.dotted", "paws": "pawprint", "money": "banknote", "cherry": "heart.fill", "sports": "basketball", "fastfood": "fork.knife"][effectiveFxMode] ?? (fx.natPixel != nil ? "square.grid.3x3.fill" : "moon.zzz")
+        let sym = ["snow": "snowflake", "emoji": "face.smiling", "stars": "sparkles", "clover": "leaf", "leaves": "leaf.fill", "sakura": "camera.macro", "bubble": "circle.dotted", "paws": "pawprint", "money": "banknote", "cherry": "heart.fill", "sports": "basketball", "fastfood": "fork.knife", "garden": "camera.macro"][effectiveFxMode] ?? (fx.natPixel != nil ? "square.grid.3x3.fill" : "moon.zzz")
         // 메뉴바 높이(약 24pt) 안에서 낼 수 있는 가장 큰 크기로 그린다
         let cfg = NSImage.SymbolConfiguration(pointSize: 22, weight: .regular)
         let img = NSImage(systemSymbolName: sym, accessibilityDescription: "Typefall")?.withSymbolConfiguration(cfg)
