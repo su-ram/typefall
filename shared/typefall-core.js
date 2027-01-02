@@ -12,7 +12,7 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[(Math.random() * a.length) | 0];
 
-  /** 효과 색상(눈 + 별가루 공통). null = 기본(별: 금/연노랑/핑크/하늘, 눈: 옅은 하늘색), 배열 = 입자마다 무작위로 섞어 씀 */
+  /** 효과 색상(눈, 별가루, 고양이 발자국). null = 기본(별: 금/연노랑/핑크/하늘, 눈: 옅은 하늘색, 발자국: 네 가지 색), 배열 = 입자마다 무작위로 섞어 씀 */
   const TINTS = { default: null, pink: '#FFB3D1', mint: '#B5EAD7', lavender: '#C7B8FF', peach: '#FFD1B3', yellow: '#FFE08A', sky: '#B3DEFF',
     rainbow: ['#FFB3D1', '#FFD1B3', '#FFE08A', '#B5EAD7', '#B3DEFF', '#C7B8FF'] }; // 핑크·피치·노랑·민트·스카이·라벤더
   /** 파티클 양 단계(조금/보통/많이). 예전 배율(0.6/1.0/1.6) 대비 s·m·l = 0.147/0.245/0.392 (두 차례 감소: 절반, 이어서 30%). 기본 = m(보통). */
@@ -374,7 +374,7 @@
       x.fillStyle = '#111111'; x.font = 'bold 9px "Helvetica Neue",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), 0, 0.6);
     });
     spr.billiards = [pool(8, '#1B1B1B'), pool(1, '#F6C42B'), pool(2, '#2457C5'), pool(3, '#D1352B'), pool(4, '#6A2C91')];
-    spr.paws = ['#8D6E63', '#F4A6B8', '#9AA5B1', '#FFB74D'].map((c) => mk(32, (x) => {
+    spr.paws = (tints || ['#8D6E63', '#F4A6B8', '#9AA5B1', '#FFB74D']).map((c) => mk(32, (x) => {
       x.translate(16, 16); x.fillStyle = c;
       const el = (cx, cy, rx, ry, rot) => { x.beginPath(); x.ellipse(cx, cy, rx, ry, rot || 0, 0, TAU); x.fill(); };
       el(0, 4, 7.5, 6); el(-8, -4, 3, 3.8, -0.4); el(-3, -9, 3, 3.8, -0.1); el(3, -9, 3, 3.8, 0.1); el(8, -4, 3, 3.8, 0.4);
