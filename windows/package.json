@@ -2,7 +2,7 @@
   "name": "typefall-windows",
   "productName": "Typefall",
   "version": "0.3.0",
-  "description": "Snow, stardust and Christmas fireworks that fall across your whole screen as you type.",
+  "description": "Snow, stardust, cherry blossoms and more that fall across your whole screen as you type.",
   "main": "src/main.js",
   "license": "MIT",
   "private": true,

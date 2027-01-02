@@ -1,10 +1,9 @@
 /*
  * Typefall core — 타자 칠 때 화면에 내리는 효과 엔진 (캔버스 2D, 의존성 없음)
- *   눈 / 별가루(윤슬 반짝임) / 네잎클로버 / 낙엽 / 벚꽃 / 비눗방울 / 고양이 발자국 / 크리스마스(빨강·초록 크로세트 폭죽 + 이모지)
+ *   눈 / 별가루(윤슬 반짝임) / 네잎클로버 / 낙엽 / 벚꽃 / 비눗방울 / 고양이 발자국 등
  * 브라우저(Windows 앱 화면·미리보기)에서는 전역 `Typefall`, Node에서는 module.exports.
  * 좌표는 CSS px, y는 아래로 증가. 맥 앱(Swift)의 로직과 같은 상수를 쓴다.
- * 프라이버시: 키 "내용"은 쓰지 않는다. WordTrigger는 물리 키 위치(event.code)의
- * 진행 상태만 가지며 아무것도 저장·전송하지 않는다.
+ * 프라이버시: 어떤 키를 눌렀는지는 받지 않는다. hit() 은 "한 번 쳤다"는 신호뿐이다.
  */
 (function (root) {
   const TAU = Math.PI * 2;
@@ -12,7 +11,6 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[(Math.random() * a.length) | 0];
-  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   /** 효과 색상(눈 + 별가루 공통). null = 기본(별: 금/연노랑/핑크/하늘, 눈: 옅은 하늘색), 배열 = 입자마다 무작위로 섞어 씀 */
   const TINTS = { default: null, pink: '#FFB3D1', mint: '#B5EAD7', lavender: '#C7B8FF', peach: '#FFD1B3', yellow: '#FFE08A', sky: '#B3DEFF',
@@ -53,37 +51,7 @@
     get idle() { return this.smoothed < 1; }
   }
 
-  /**
-   * 단어 감지: 글자 내용을 저장하지 않고 "목표 키 순서를 어디까지 눌렀는지"만 가진다.
-   * event.code(물리 키 위치)로 비교하므로 한글 조합(IME) 상태와 무관하다.
-   */
-  const XMAS_PATTERNS = [
-    ['KeyZ', 'KeyM', 'KeyF', 'KeyL', 'KeyT', 'KeyM', 'KeyA', 'KeyK', 'KeyT', 'KeyM'], // 한글 2벌식 "크리스마스"
-    ['KeyC', 'KeyH', 'KeyR', 'KeyI', 'KeyS', 'KeyT', 'KeyM', 'KeyA', 'KeyS'],          // "christmas"
-  ];
-  class WordTrigger {
-    // patterns/backspace 는 키 체계가 다른 환경(예: Windows 전역 훅의 숫자 키코드)에서도 쓸 수 있게 주입 가능
-    constructor(patterns = XMAS_PATTERNS, backspace = 'Backspace') { this.patterns = patterns; this.backspace = backspace; this.reset(); }
-    reset() { this.progress = this.patterns.map(() => 0); }
-    feed(code) {
-      if (code === this.backspace) { this.progress = this.progress.map((p) => Math.max(0, p - 1)); return false; }
-      let hit = false;
-      this.patterns.forEach((p, i) => {
-        if (code === p[this.progress[i]]) {
-          if (++this.progress[i] === p.length) { this.progress[i] = 0; hit = true; }
-        } else this.progress[i] = code === p[0] ? 1 : 0;
-      });
-      return hit;
-    }
-  }
-
   // ── 스프라이트(오프스크린 캔버스에 한 번만 그림) ───────────────────────
-  // 앞의 EMOJI_REPEATABLE 개(트리)만 여러 번 나와도 되고, 나머지는 화면에 동시에 하나씩만 나온다.
-  // 한 번에 12개: 트리 3~4개(화면 전체 최대 4개, 가장 많음) + 나머지는 하나씩(❄️ 는 항상 포함).
-  // 🫎(무스)는 Unicode 15 이모지라 오래된 OS(macOS 13.2 이하, Windows 10 등)에서는 글자가 깨져 보일 수 있다.
-  const EMOJIS = ['🎄', '🎅', '🤶', '🎁', '⛄', '🔔', '⭐', '🫎', '🍪', '❄️'];
-  const EMOJI_REPEATABLE = 1, MAX_TREES = 4;
-  const XMAS_COLORS = ['#FF3B4E', '#2EC866']; // 빨강, 초록
   /** "이모티콘" 효과의 기본 이모티콘(사용자가 직접 입력해 바꾼다) */
   const DEFAULT_EMOJI = '🐱';
   /** 입력에서 첫 이모티콘(글자 한 덩어리)만 꺼낸다. 비어 있으면 기본값. */
@@ -138,7 +106,7 @@
     const dotOf = (hex) => mk(16, (x) => glow(x, 8, 8, hexRgb(hex), 8, 1));
     const tints = tint ? (Array.isArray(tint) ? tint : [tint]) : null;   // 색 하나 또는 여러 색(레인보우)
     const dots = (tints || ['#BFE0FF']).map(dotOf);
-    const spr = { dot: dots[0], dots, stars: [], specks: [], emojis: [], xmasDots: XMAS_COLORS.map(dotOf) };
+    const spr = { dot: dots[0], dots, stars: [], specks: [] };
 
     const colors = tints || ['#FFD34D', '#FFE9A0', '#FFB3D1', '#B3F0FF'];
     for (const hex of colors) {
@@ -157,12 +125,6 @@
       });
       spr.stars.push(speck, speck, speck, orb, orb, star5, star5, spark); // 가루 점을 가장 많이
       spr.specks.push(speck);
-    }
-    for (const e of EMOJIS) {
-      spr.emojis.push(mk(48, (x) => {
-        x.font = '38px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-        x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, 24, 26);
-      }));
     }
     // 사용자가 고른 이모티콘 (이모티콘 효과)
     spr.custom = [mk(48, (x) => {
@@ -442,7 +404,6 @@
       el(0, 4, 7.5, 6); el(-8, -4, 3, 3.8, -0.4); el(-3, -9, 3, 3.8, -0.1); el(3, -9, 3, 3.8, 0.1); el(8, -4, 3, 3.8, 0.4);
     }));
     spr.pixel = {}; for (const id in PIXEL.effects) spr.pixel[id] = pixelSprites(createCanvas, PIXEL.effects[id]);
-    spr.emojiRepeatable = EMOJI_REPEATABLE; spr.emojiSnowflake = EMOJIS.indexOf('❄️');
     return spr;
   }
 
@@ -578,132 +539,34 @@
     }
   }
 
-  // ── 크리스마스: 빨강·초록 크로세트 폭죽 + 이모지 소나기 ────────────────
-  class Christmas {
-    constructor() { this.parts = []; this.queue = []; this.burstsLeft = 0; this.emojiAcc = 0; this.burstAcc = 0; this.t = 0; this.maxParts = 900; this.spr = null; }
-    get active() { return this.parts.length > 0 || this.queue.length > 0 || this.burstsLeft > 0; }
-    /** 이모지 12개를 예약한다. 반복 가능 그룹(트리) 밖의 이모지는 화면·대기열에 이미 있으면 다시 뽑지 않는다. */
-    trigger(spr) {
-      spr = spr || this.spr;
-      this.burstsLeft += 9;
-      if (!spr) return;
-      const n = spr.emojis.length, R = spr.emojiRepeatable, total = 12;
-      const busy = new Set(this.queue);
-      let treeNow = this.queue.filter((i) => i === 0).length;
-      for (const p of this.parts) if (p.kind === 'emoji') { busy.add(p.idx); if (p.idx === 0) treeNow++; }
-      const trees = Math.min(3 + ((Math.random() * 2) | 0), Math.max(0, MAX_TREES - treeNow));   // 트리 3~4개, 화면 전체로는 최대 4개
-      const slots = total - trees;
-      const others = [];
-      for (let i = R; i < n; i++) if (!busy.has(i)) others.push(i);
-      shuffle(others);
-      const sf = others.indexOf(spr.emojiSnowflake);
-      if (sf > 0) { others.splice(sf, 1); others.unshift(spr.emojiSnowflake); }                     // ❄️ 는 항상 먼저 뽑음
-      const picked = others.slice(0, slots);
-      this.queue.push(...shuffle([].concat(Array(trees).fill(0), picked)));
-    }
-
-    burst(W, H, spr) {
-      const cx = rnd(0.12, 0.88) * W, cy = rnd(0.12, 0.6) * H, n = 12;
-      for (let i = 0; i < n; i++) { // 큰 별: 빨강/초록 섞임 + 꼬리 + 수명이 끝나면 십자 분열
-        const ang = (TAU * i) / n + rnd(-0.1, 0.1), sp = rnd(100, 140), ci = (Math.random() * 2) | 0, life = rnd(0.7, 0.85);
-        this.parts.push({ kind: 'dot', img: spr.xmasDots[ci], ci, size: rnd(6, 8), x: cx, y: cy,
-          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, g: 60, drag: 1.5, life, max: life, trail: true, trailAcc: 0, split: true });
-      }
-    }
-    update(dt, W, H, spr) {
-      this.t += dt; this.spr = spr;
-      if (this.queue.length > 0) {
-        this.emojiAcc += dt * 6;
-        while (this.emojiAcc >= 1 && this.queue.length > 0) {
-          this.emojiAcc -= 1; const idx = this.queue.shift();
-          this.parts.push({ kind: 'emoji', idx, img: spr.emojis[idx], size: 40, x: rnd(0, W), y: -30, vy: rnd(90, 160), phase: rnd(0, TAU), spin: rnd(-1.2, 1.2) });
-        }
-      }
-      if (this.burstsLeft > 0) {
-        this.burstAcc += dt * 3.5;
-        while (this.burstAcc >= 1 && this.burstsLeft > 0) { this.burstAcc -= 1; this.burstsLeft -= 1; this.burst(W, H, spr); }
-      }
-      const alive = [], born = [], t = this.t;
-      const sec = (p, size, life, vx, vy, g, ci) => ({ kind: 'dot', img: spr.xmasDots[ci], ci, size, x: p.x, y: p.y, vx, vy, g, drag: 1.0, life, max: life, trail: false, trailAcc: 0, split: false });
-      for (const p of this.parts) {
-        if (p.kind === 'emoji') {
-          p.y += p.vy * dt; p.x += Math.sin(t * 1.5 + p.phase) * 25 * dt;
-          if (p.y < H + 60) alive.push(p);
-          continue;
-        }
-        p.life -= dt;
-        if (p.life <= 0) {
-          if (p.split && this.parts.length + born.length < this.maxParts) { // 십자 분열: 반대 색 4개
-            const a0 = rnd(0, TAU), other = (p.ci + 1) % 2;
-            for (let k = 0; k < 4; k++) {
-              const b = a0 + (k * Math.PI) / 2;
-              const q = sec(p, rnd(4, 6), 0.9, p.vx * 0.3 + Math.cos(b) * 110, p.vy * 0.3 + Math.sin(b) * 110, 60, other);
-              q.drag = 1.6; q.trail = true; born.push(q);
-            }
-          }
-          continue;
-        }
-        const d = Math.exp(-p.drag * dt);
-        p.vx *= d; p.vy = p.vy * d + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.trail) { // 지나온 자리에 작은 점을 남김
-          p.trailAcc += dt;
-          if (p.trailAcc >= 0.06 && this.parts.length + born.length < this.maxParts) { p.trailAcc = 0; born.push(sec(p, p.size * 0.7, 0.35, 0, 0, 0, p.ci)); }
-        }
-        alive.push(p);
-      }
-      this.parts = alive.concat(born);
-    }
-    draw(ctx) {
-      for (const p of this.parts) {
-        if (p.kind === 'emoji') {
-          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(this.t * p.spin + p.phase); ctx.globalAlpha = 1;
-          ctx.drawImage(p.img, -p.size / 2, -p.size / 2, p.size, p.size); ctx.restore();
-        } else {
-          ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
-          ctx.drawImage(p.img, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
-        }
-      }
-      ctx.globalAlpha = 1;
-    }
-  }
-
   // ── 진입점 ────────────────────────────────────────────────────────────
   class Typefall {
     constructor(o = {}) {
       this.createCanvas = o.createCanvas || ((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
       this.W = o.W || 800; this.H = o.H || 600; this.dpr = o.dpr || 1;
-      this.opts = { mode: 'snow', tint: 'default', density: 'm', xmas: false, specialKey: '', emoji: DEFAULT_EMOJI }; // specialKey: 이 키를 누르면 크리스마스 효과(빈 값 = 사용 안 함)
-      this.tracker = new TypingTracker(); this.word = new WordTrigger();
-      this.snow = new Falling('snow'); this.starsF = new Falling('stars'); this.xmas = new Christmas();
+      this.opts = { mode: 'snow', tint: 'default', density: 'm', emoji: DEFAULT_EMOJI };
+      this.tracker = new TypingTracker();
+      this.snow = new Falling('snow'); this.starsF = new Falling('stars');
       this.nature = {};
       for (const k of NATURE_KINDS) this.nature[k] = new Falling(k);
       this.spr = this._sprites();
     }
     _sprites() { return buildSprites(this.createCanvas, this.dpr, TINTS[this.opts.tint], this.opts.emoji); }
-    /** {mode, tint, density, xmas, specialKey, emoji} 일부만 넘겨도 됨 */
+    /** {mode, tint, density, emoji} 일부만 넘겨도 됨 */
     setOptions(o) {
       const prevTint = this.opts.tint, prevEmoji = this.opts.emoji;
       Object.assign(this.opts, o);
       this.opts.emoji = firstEmoji(this.opts.emoji);
       if (this.opts.tint !== prevTint || this.opts.emoji !== prevEmoji) this.spr = this._sprites();
-      if (!this.opts.xmas) this.word.reset();
     }
     resize(W, H, dpr) {
       this.W = W; this.H = H;
       if (dpr && dpr !== this.dpr) { this.dpr = dpr; this.spr = this._sprites(); }
     }
     hit(now) { this.tracker.hit(now === undefined ? performance.now() : now); }
-    /** 키 하나(event.code). 지정 키는 항상, 크리스마스 단어는 켜져 있을 때만 본다. 감지되면 true */
-    key(code) {
-      if (this.opts.specialKey && code === this.opts.specialKey) { this.xmas.trigger(this.spr); return true; }
-      if (!this.opts.xmas) return false;
-      if (this.word.feed(code)) { this.xmas.trigger(this.spr); return true; }
-      return false;
-    }
-    triggerChristmas() { this.xmas.trigger(this.spr); }
     /** 그릴 게 남아 있거나 타자 중이면 true (오버레이가 루프를 멈출지 판단) */
     get active() {
-      return this.tracker.smoothed > 0 || this.snow.count > 0 || this.starsF.count > 0 || this.xmas.active ||
+      return this.tracker.smoothed > 0 || this.snow.count > 0 || this.starsF.count > 0 ||
         Object.values(this.nature).some((f) => f.count > 0);
     }
     /** 효과 id → 그 효과가 내리는 그림들 */
@@ -722,18 +585,16 @@
       this.starsF.step(dt, m === 'stars' && !idle ? lerp(1, 4, lv) * den : 0, this.W, this.H, den, this.spr.stars, this.spr.specks);
       const imgs = this.images();
       for (const k in this.nature) this.nature[k].step(dt, m === k && !idle ? lerp(1, 4, lv) * den : 0, this.W, this.H, den, imgs[k], []);
-      this.xmas.update(dt, this.W, this.H, this.spr);
     }
     draw(ctx) {
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.clearRect(0, 0, this.W, this.H);
       this.snow.draw(ctx); this.starsF.draw(ctx, this.spr.glint);
       for (const k in this.nature) this.nature[k].draw(ctx, null, this.dpr);
-      this.xmas.draw(ctx);
     }
   }
 
-  const api = { PIXEL, FALL, DEFAULT_EMOJI, firstEmoji, Typefall, TypingTracker, WordTrigger, Falling, Christmas, buildSprites, EMOJIS, NATURE_KINDS, EFFECTS, enabledEffects, TINTS, DENSITY, DENSITY_LEGACY, normDensity, XMAS_PATTERNS };
+  const api = { PIXEL, FALL, DEFAULT_EMOJI, firstEmoji, Typefall, TypingTracker, Falling, buildSprites, NATURE_KINDS, EFFECTS, enabledEffects, TINTS, DENSITY, DENSITY_LEGACY, normDensity };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Typefall = api;
 })(typeof self !== 'undefined' ? self : this);

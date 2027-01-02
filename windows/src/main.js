@@ -2,7 +2,7 @@
 // Typefall (Windows/Electron) 메인 프로세스
 //  - 전역 키 감지(uiohook-napi): 키 "내용"은 쓰지 않고 입력 신호만 오버레이로 전달
 //  - 화면마다 투명·클릭 통과 오버레이 창, 트레이 메뉴
-//  - --selftest=snow|stars|xmas --out=DIR : 화면에 띄우지 않고(offscreen) 효과를 그려 PNG 로 저장
+//  - --selftest=snow|stars|… --out=DIR : 화면에 띄우지 않고(offscreen) 효과를 그려 PNG 로 저장
 const { app, BrowserWindow, Tray, Menu, screen, nativeImage, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -14,7 +14,7 @@ const SELFTEST = argVal('--selftest');
 const OUT_DIR = argVal('--out') || path.join(process.cwd(), 'selftest-out');
 
 // ── 설정 ───────────────────────────────────────────────────────────────
-const DEFAULTS = { mode: 'snow', tint: 'default', density: 'm', xmas: true, loginInit: false, specialKey: 0, specialKeyLabel: '', emoji: core.DEFAULT_EMOJI };  // specialKey: uiohook 키코드(0 = 사용 안 함)
+const DEFAULTS = { mode: 'snow', tint: 'default', density: 'm', loginInit: false, emoji: core.DEFAULT_EMOJI };
 let settings = { ...DEFAULTS };
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 
@@ -25,8 +25,6 @@ function loadSettings() {
     if (s.tint in core.TINTS) settings.tint = s.tint;
     settings.density = core.normDensity(s.density);   // 예전 값(low/midlow/…)은 같은 양의 새 값으로 변환
     if (typeof s.emoji === 'string') settings.emoji = core.firstEmoji(s.emoji);
-    if (typeof s.xmas === 'boolean') settings.xmas = s.xmas;
-    if (Number.isInteger(s.specialKey) && s.specialKey > 0) { settings.specialKey = s.specialKey; settings.specialKeyLabel = String(s.specialKeyLabel || '').slice(0, 20); }
     if (typeof s.loginInit === 'boolean') settings.loginInit = s.loginInit;
   } catch (_) { /* 처음 실행이거나 손상 → 기본값 */ }
 }
@@ -47,16 +45,12 @@ const T = KO ? {
   tint: '효과 색상', tints: { default: '기본', pink: '핑크', mint: '민트', lavender: '라벤더', peach: '피치', yellow: '노랑', sky: '스카이', rainbow: '레인보우' },
   density: '파티클 양', densities: { s: '조금', m: '보통', l: '많이' },
   emoji: (e) => `이모티콘 선택: ${e}`, emojiCustom: '직접 입력…',
-  xmas: '특별 효과', xmasPreview: '특별 효과 미리보기',
-  specialKey: (k) => `특별 효과 키: ${k || '없음'}`, setKey: '키 지정… (다음에 누르는 키)', pressKey: '지정할 키를 누르세요…', clearKey: '지정 해제',
   login: '로그인 시 자동 실행', quit: '종료',
 } : {
   effect: 'Effect', modes: modeLabels('en', 'Off', 'Random'),
   tint: 'Color', tints: { default: 'Default', pink: 'Pink', mint: 'Mint', lavender: 'Lavender', peach: 'Peach', yellow: 'Yellow', sky: 'Sky', rainbow: 'Rainbow' },
   density: 'Particle amount', densities: { s: 'A little', m: 'Normal', l: 'A lot' },
   emoji: (e) => `Pick emoji: ${e}`, emojiCustom: 'Type your own…',
-  xmas: 'Special effect', xmasPreview: 'Preview special effect',
-  specialKey: (k) => `Special effect key: ${k || 'None'}`, setKey: 'Set key… (next key you press)', pressKey: 'Press the key to use…', clearKey: 'Clear key',
   login: 'Launch at login', quit: 'Quit',
 };
 
@@ -90,7 +84,6 @@ function rebuildOverlays() {
 
 // ── 트레이 메뉴 ────────────────────────────────────────────────────────
 let tray = null;
-let capturingKey = false;   // 메뉴에서 "키 지정"을 누른 뒤 다음 키 하나를 특별 효과 키로 저장
 function pushSettings() { saveSettings(); broadcast({ type: 'options', options: overlayOptions() }); buildMenu(); }
 
 // 작은 입력창을 띄워 이모티콘을 직접 입력받는다 (트레이 앱이라 별도 창 사용)
@@ -122,13 +115,6 @@ function buildMenu() {
     { label: T.tint, submenu: radio(null, 'tint', T.tints) },
     { label: T.density, submenu: radio(null, 'density', T.densities) },
     { type: 'separator' },
-    { label: T.xmas, type: 'checkbox', checked: settings.xmas, click: (i) => { settings.xmas = i.checked; word.reset(); pushSettings(); } },
-    { label: T.xmasPreview, click: () => broadcast({ type: 'xmas' }) },
-    { label: T.specialKey(settings.specialKeyLabel), submenu: [
-      { label: capturingKey ? T.pressKey : T.setKey, click: () => { capturingKey = true; buildMenu(); } },
-      { label: T.clearKey, enabled: settings.specialKey > 0, click: () => { capturingKey = false; settings.specialKey = 0; settings.specialKeyLabel = ''; pushSettings(); } },
-    ] },
-    { type: 'separator' },
     { label: T.login, type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin,
       click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked }) },
     { label: T.quit, role: 'quit' },
@@ -137,12 +123,10 @@ function buildMenu() {
 }
 
 // ── 전역 키 감지 ───────────────────────────────────────────────────────
-let word = null;
 function startHook() {
-  let uIOhook, keys, UiohookKey;
-  try { ({ uIOhook, UiohookKey } = require('uiohook-napi')); keys = require('./keys.js'); }
+  let uIOhook, keys;
+  try { ({ uIOhook } = require('uiohook-napi')); keys = require('./keys.js'); }
   catch (e) { console.error('Typefall: 키 감지를 시작할 수 없습니다:', e.message); return; }
-  word = new core.WordTrigger(keys.patterns, keys.backspace);
 
   // 키를 꾹 누른 반복 입력은 한 번으로 센다. keyup 을 놓쳐 "눌린 채"로 남는 경우를 막으려고 0.8초 무입력이면 해제.
   const down = new Map();
@@ -150,19 +134,8 @@ function startHook() {
     const now = Date.now(), prev = down.get(e.keycode);
     down.set(e.keycode, now);
     if (prev !== undefined && now - prev < 800) return;
-    if (capturingKey) {                                               // 키 지정 모드: 이 키를 저장하고 끝 (효과는 내지 않음)
-      capturingKey = false;
-      if (!keys.ignore.has(e.keycode)) {
-        settings.specialKey = e.keycode;
-        settings.specialKeyLabel = Object.keys(UiohookKey).find((n) => UiohookKey[n] === e.keycode) || `#${e.keycode}`;
-        saveSettings();
-      }
-      buildMenu(); return;
-    }
     if (keys.ignore.has(e.keycode) || e.ctrlKey || e.metaKey) return;
     broadcast({ type: 'hit' });                                       // 입력 "신호"만 전달 (키 코드는 보내지 않음)
-    const hitWord = settings.xmas && word.feed(e.keycode);
-    if (hitWord || (settings.specialKey > 0 && e.keycode === settings.specialKey)) broadcast({ type: 'xmas' });
   });
   uIOhook.on('keyup', (e) => down.delete(e.keycode));
   uIOhook.start();
@@ -179,13 +152,11 @@ async function selftest(kind, outDir) {
   await win.loadFile(path.join(__dirname, 'overlay.html'), { query: { bg: '1b2a41' } });
   const send = (m) => win.webContents.send('tf', m);
   const tint = argVal('--tint') || 'default';
-  send({ type: 'options', options: { mode: kind === 'xmas' ? 'off' : kind, tint, density: argVal('--density') || 'm', xmas: kind === 'xmas' } });
+  send({ type: 'options', options: { mode: kind, tint, density: argVal('--density') || 'm' } });
   const timer = setInterval(() => send({ type: 'hit' }), 100);        // 초당 10타
-  if (kind === 'xmas') setTimeout(() => send({ type: 'xmas' }), 300);
   const snap = async (name) => { const img = await win.webContents.capturePage(); fs.writeFileSync(path.join(outDir, name), img.toPNG()); console.log('saved', name); };
-  const [t1, t2] = kind === 'xmas' ? [2600, 3800] : [5000, 9000];
-  setTimeout(() => snap(`${kind}-a.png`), t1);
-  setTimeout(async () => { await snap(`${kind}-b.png`); clearInterval(timer); app.quit(); }, t2);
+  setTimeout(() => snap(`${kind}-a.png`), 5000);
+  setTimeout(async () => { await snap(`${kind}-b.png`); clearInterval(timer); app.quit(); }, 9000);
 }
 
 // ── 시작 ───────────────────────────────────────────────────────────────
@@ -201,7 +172,6 @@ else {
     }
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'tray.png')).resize({ width: 16, height: 16 }));
     tray.setToolTip('Typefall');
-    word = new core.WordTrigger();   // startHook 에서 uiohook 키코드용으로 교체
     buildMenu();
     rebuildOverlays();
     screen.on('display-added', rebuildOverlays);
