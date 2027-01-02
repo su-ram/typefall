@@ -28,7 +28,6 @@
   window.tfBridge.on((m) => {
     if (m.type === 'options') tf.setOptions(m.options);
     else if (m.type === 'hit') { if (tf.opts.mode !== 'off') { tf.hit(); start(); } }
-    else if (m.type === 'xmas') { tf.triggerChristmas(); start(); }
   });
   if (keepAlive) start();
 })();

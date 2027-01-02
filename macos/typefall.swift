@@ -212,186 +212,6 @@ let fxTints: [(String, [UInt32]?)] = [
     ("레인보우", [0xFFB3D1, 0xFFD1B3, 0xFFE08A, 0xB5EAD7, 0xB3DEFF, 0xC7B8FF]),   // 핑크·피치·노랑·민트·스카이·라벤더
 ]
 
-/// 단어 감지: 글자 내용을 저장하지 않고, 목표 키 순서를 어디까지 눌렀는지 "진행 상태"만 가진다.
-/// 물리 키 위치(ANSI keycode)로 비교하므로 한글 조합(IME) 상태와 무관하게 동작한다.
-final class WordTrigger {
-    // 한글 2벌식 "크리스마스" = z m f l t m a k t m,  영어 "christmas"
-    let patterns: [[Int64]] = [[6, 46, 3, 37, 17, 46, 0, 40, 17, 46], [8, 4, 15, 34, 1, 17, 46, 0, 1]]
-    var progress: [Int]
-    init() { progress = Array(repeating: 0, count: patterns.count) }
-    func reset() { progress = Array(repeating: 0, count: patterns.count) }
-
-    func feed(_ code: Int64) -> Bool {
-        if code == 51 { // delete: 한 글자 되돌림
-            for i in progress.indices where progress[i] > 0 { progress[i] -= 1 }
-            return false
-        }
-        var hit = false
-        for i in patterns.indices {
-            let p = patterns[i]
-            if code == p[progress[i]] {
-                progress[i] += 1
-                if progress[i] == p.count { progress[i] = 0; hit = true }
-            } else {
-                progress[i] = code == p[0] ? 1 : 0
-            }
-        }
-        return hit
-    }
-}
-
-/// 크리스마스 효과: 빨강·초록 크로세트 폭죽(큰 별이 공중에서 반대 색 십자 4갈래로 갈라짐) + 이모지 소나기
-final class ChristmasFX {
-    final class P {
-        let layer = CALayer()
-        var x = 0.0, y = 0.0, vx = 0.0, vy = 0.0, g = 0.0
-        var life = 0.0, maxLife = 1.0, phase = 0.0, spin = 0.0
-        var emoji = false, emojiIdx = 0
-        var trail = false, trailAcc = 0.0   // 날아가며 꼬리 점을 남김
-        var sparkle = 0.0, flicker = false  // 반짝이는 가루를 흘림 / 깜빡임
-        var drag = 1.2, size = 5.0
-        var img: CGImage?
-        var split = false, colorIdx = 0     // 수명이 끝나면 십자로 갈라짐
-    }
-    let maxParts = 900                      // 꼬리·가루 포함 전체 입자 상한
-    let root = CALayer()
-    let size: CGSize
-    let emojis: [CGImage], dots: [CGImage]
-    var parts: [P] = []
-    var emojiQueue: [Int] = []          // 앞으로 떨어뜨릴 이모지(인덱스)
-    var burstsLeft = 0
-    let repeatable: Int                 // 앞의 N개(트리)만 여러 번 나올 수 있음
-    let snowflake: Int                  // ❄️ 의 인덱스(매번 포함)
-    var emojiAcc = 0.0, burstAcc = 0.0, t = 0.0
-
-    init(size: CGSize, emojis: [CGImage], repeatable: Int, snowflake: Int, dots: [CGImage]) {
-        self.size = size; self.emojis = emojis; self.repeatable = repeatable; self.snowflake = snowflake; self.dots = dots
-        root.frame = CGRect(origin: .zero, size: size)
-    }
-
-    /// 이모지 12개를 예약한다: 트리 3~4개(화면 전체 최대 4개, 가장 많음) + 나머지는 하나씩(❄️ 는 항상 포함).
-    /// 반복 가능 그룹(트리) 밖의 이모지는 화면·대기열에 이미 있으면 다시 뽑지 않는다.
-    func trigger() {
-        burstsLeft += 9
-        let total = 12, maxTrees = 4
-        var busy = Set(emojiQueue)
-        var treeNow = emojiQueue.filter { $0 == 0 }.count
-        for p in parts where p.emoji { busy.insert(p.emojiIdx); if p.emojiIdx == 0 { treeNow += 1 } }
-        let trees = min(Int.random(in: 3...4), max(0, maxTrees - treeNow))
-        let slots = total - trees
-        var others = Array(repeatable..<emojis.count).filter { !busy.contains($0) }.shuffled()
-        if let i = others.firstIndex(of: snowflake), i > 0 { others.remove(at: i); others.insert(snowflake, at: 0) }   // ❄️ 먼저
-        let picked = Array(others.prefix(slots))
-        emojiQueue += (Array(repeating: 0, count: trees) + picked).shuffled()
-    }
-
-    func spawnEmoji(_ idx: Int) {
-        let p = P(); let d = 40.0              // 이모지는 모두 같은 크기
-        p.emoji = true
-        p.emojiIdx = idx
-        p.layer.contents = emojis[idx]
-        p.layer.bounds = CGRect(x: 0, y: 0, width: d, height: d)
-        p.x = Double.random(in: 0...Double(size.width)); p.y = Double(size.height) + 30
-        p.vy = Double.random(in: 90...160)      // 아래로 떨어지는 속도(px/s)
-        p.phase = Double.random(in: 0...6.28); p.spin = Double.random(in: -1.2...1.2)
-        root.addSublayer(p.layer); parts.append(p)
-    }
-
-    /// 크로세트: 큰 별(빨강/초록)이 꼬리를 끌며 퍼지다가 수명이 끝나면 반대 색 별 4개로 십자 분열한다.
-    func burst() {
-        let cx = Double.random(in: 0.12...0.88) * Double(size.width)
-        let cy = Double.random(in: 0.4...0.88) * Double(size.height)
-        let n = 12
-        for i in 0..<n {
-            let p = P(); let d = Double.random(in: 6...8)
-            let ang = Double.pi * 2 * Double(i) / Double(n) + Double.random(in: -0.1...0.1), sp = Double.random(in: 100...140)
-            p.colorIdx = Int.random(in: 0..<dots.count)   // 별마다 빨강 또는 초록 → 섞임
-            p.img = dots[p.colorIdx]; p.layer.contents = p.img
-            p.layer.bounds = CGRect(x: 0, y: 0, width: d, height: d)
-            p.size = d
-            p.x = cx; p.y = cy; p.vx = cos(ang) * sp; p.vy = sin(ang) * sp; p.g = 60; p.drag = 1.5
-            p.maxLife = Double.random(in: 0.7...0.85); p.life = p.maxLife
-            p.trail = true; p.split = true
-            p.layer.position = CGPoint(x: p.x, y: p.y)
-            root.addSublayer(p.layer); parts.append(p)
-        }
-    }
-
-    /// 분열: 부모의 진행 방향을 30% 물려받고 십자(90°) 4방향으로 퍼지는 반대 색 별
-    func splitChildren(of p: P) -> [P] {
-        let a0 = Double.random(in: 0...(Double.pi * 2)), other = (p.colorIdx + 1) % dots.count
-        return (0..<4).map { k in
-            let b = a0 + Double(k) * Double.pi / 2
-            let q = makeSecondary(from: p, size: Double.random(in: 4...6), life: 0.9,
-                                  vx: p.vx * 0.3 + cos(b) * 110, vy: p.vy * 0.3 + sin(b) * 110, g: 60, flicker: false)
-            q.colorIdx = other; q.img = dots[other]; q.layer.contents = q.img
-            q.drag = 1.6; q.trail = true
-            return q
-        }
-    }
-
-    func makeSecondary(from p: P, size d: Double, life: Double, vx: Double, vy: Double, g: Double, flicker: Bool) -> P {
-        let q = P()
-        q.img = p.img; q.layer.contents = p.img
-        q.layer.bounds = CGRect(x: 0, y: 0, width: d, height: d)
-        q.size = d; q.x = p.x; q.y = p.y; q.vx = vx; q.vy = vy; q.g = g; q.drag = 1.0
-        q.maxLife = life; q.life = life; q.flicker = flicker
-        q.layer.position = CGPoint(x: q.x, y: q.y)
-        return q
-    }
-
-    func update(dt dtIn: Double) {
-        let dt = min(dtIn, 0.1); t += dt
-        if parts.isEmpty && emojiQueue.isEmpty && burstsLeft == 0 { return }
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        if !emojiQueue.isEmpty {
-            emojiAcc += dt * 6
-            while emojiAcc >= 1 && !emojiQueue.isEmpty { emojiAcc -= 1; spawnEmoji(emojiQueue.removeFirst()) }
-        }
-        if burstsLeft > 0 {
-            burstAcc += dt * 3.5
-            while burstAcc >= 1 && burstsLeft > 0 { burstAcc -= 1; burstsLeft -= 1; burst() }
-        }
-        var alive: [P] = [], born: [P] = []
-        for p in parts {
-            if p.emoji {
-                p.y -= p.vy * dt
-                p.x += sin(t * 1.5 + p.phase) * 25 * dt
-                p.layer.position = CGPoint(x: p.x, y: p.y)
-                p.layer.transform = CATransform3DMakeRotation(CGFloat(t * p.spin + p.phase), 0, 0, 1)
-                if p.y < -60 { p.layer.removeFromSuperlayer(); continue }
-                alive.append(p); continue
-            }
-            p.life -= dt
-            if p.life <= 0 {
-                if p.split && parts.count + born.count < maxParts { born.append(contentsOf: splitChildren(of: p)) }
-                p.layer.removeFromSuperlayer(); continue
-            }
-            let d = exp(-p.drag * dt)
-            p.vx *= d; p.vy = p.vy * d - p.g * dt
-            p.x += p.vx * dt; p.y += p.vy * dt
-            p.layer.position = CGPoint(x: p.x, y: p.y)
-            let total = parts.count + born.count
-            if p.trail {                       // 꼬리: 지나온 자리에 작은 점을 남겨 서서히 사라지게
-                p.trailAcc += dt
-                if p.trailAcc >= 0.06 && total < maxParts {
-                    p.trailAcc = 0
-                    born.append(makeSecondary(from: p, size: p.size * 0.7, life: 0.35, vx: 0, vy: 0, g: 0, flicker: false))
-                }
-            }
-            if p.sparkle > 0 && total < maxParts && Double.random(in: 0...1) < p.sparkle * dt * 60 {   // 반짝이 가루
-                born.append(makeSecondary(from: p, size: Double.random(in: 2...3.5), life: Double.random(in: 0.5...0.9),
-                                          vx: Double.random(in: -12...12), vy: Double.random(in: -8...14), g: 70, flicker: true))
-            }
-            p.layer.opacity = Float(p.life / p.maxLife * (p.flicker ? Double.random(in: 0.5...1) : 1))
-            alive.append(p)
-        }
-        for q in born { root.addSublayer(q.layer) }
-        parts = alive + born
-        CATransaction.commit()
-    }
-}
-
 /// 파티클 양 단계 (눈/별가루 생성 속도와 최대 개수에 곱해짐). 예전 배율(0.6/1.0/1.6)보다 전체적으로 30% 줄였다. 기본 = "보통".
 let fxDensities: [(String, Double)] = [("조금", 0.147), ("보통", 0.245), ("많이", 0.392)]
 /// 이전 버전에서 저장된 이름 → 새 이름 (5단계의 양 끝은 가까운 단계로, 0.1.2 이하 이름도 변환)
@@ -415,12 +235,6 @@ final class ScreenFX {
     var starFields: [SnowField] = []
     var previewUntil = 0.0
     var density = 1.0
-    var xmasOn = false
-    var xmasFX: [ChristmasFX] = []
-    let xmasEmojis: [CGImage]
-    let xmasEmojiRepeatable = 1
-    let xmasSnowflake: Int
-    let xmasDots: [CGImage]
     var snowOn = false, starsOn = false
     var natKind: FallKind? = nil          // clover / leaves / sakura 중 하나 (켜져 있을 때)
     var natPixel: String? = nil           // natKind == .pixel 일 때 픽셀 효과 id
@@ -438,12 +252,6 @@ final class ScreenFX {
         dots = [ScreenFX.makeDot(0xBFE0FF)]
         (starImages, speckImages) = ScreenFX.makeStars(nil)
         (natImages, glintImage) = ScreenFX.makeNature()
-        // 앞의 1개(트리)만 반복 가능, 나머지는 한 번에 하나씩 — xmasEmojiRepeatable 과 맞춰야 함
-        // 🫎(무스)는 Unicode 15 이모지라 macOS 13.2 이하에서는 글자가 깨져 보일 수 있다
-        let names = ["🎄", "🎅", "🤶", "🎁", "⛄", "🔔", "⭐", "🫎", "🍪", "❄️"]
-        xmasEmojis = names.map { ScreenFX.makeEmoji($0) }
-        xmasSnowflake = names.firstIndex(of: "❄️")!
-        xmasDots = [0xFF3B4E, 0x2EC866].map { ScreenFX.makeDot($0) }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.rebuild() }
     }
 
@@ -720,8 +528,8 @@ final class ScreenFX {
     static var headless = false   // --menu-test: 화면 창을 만들지 않는다
     func rebuild() {
         windows.forEach { $0.orderOut(nil) }
-        windows = []; snowFields = []; starFields = []; natFields = []; xmasFX = []
-        guard snowOn || starsOn || natKind != nil || xmasOn, !ScreenFX.headless else { return }
+        windows = []; snowFields = []; starFields = []; natFields = []
+        guard snowOn || starsOn || natKind != nil, !ScreenFX.headless else { return }
         for sc in NSScreen.screens {
             let w = NSWindow(contentRect: sc.frame, styleMask: .borderless, backing: .buffered, defer: false)
             w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = false
@@ -743,21 +551,14 @@ final class ScreenFX {
                 let f = SnowField(size: sc.frame.size, kind: k, pixel: natPixel.flatMap { pixelArt.effects[$0] }, scale: sc.backingScaleFactor)
                 v.layer!.addSublayer(f.root); natFields.append(f)
             }
-            if xmasOn {
-                let x = ChristmasFX(size: sc.frame.size, emojis: xmasEmojis, repeatable: xmasEmojiRepeatable, snowflake: xmasSnowflake, dots: xmasDots)
-                v.layer!.addSublayer(x.root); xmasFX.append(x)
-            }
             w.setFrame(sc.frame, display: false); w.orderFrontRegardless()
             windows.append(w)
         }
     }
 
-    func triggerChristmas() { for x in xmasFX { x.trigger() } }
-
     /// 타자 속도에 비례해 눈 양 조절
     func update(level: Double, idle: Bool, dt: Double) {
         for f in snowFields { f.density = density; f.step(dt: dt, rate: idle ? 0 : lerp(1, 5, level) * density, images: dots) } // 초당 1~5개 생성
-        for x in xmasFX { x.update(dt: dt) }
         for f in starFields { f.density = density; f.step(dt: dt, rate: idle ? 0 : lerp(1, 4, level) * density, images: starImages, trail: speckImages, glint: glintImage) }
         for f in natFields {
             f.density = density
@@ -781,14 +582,9 @@ final class App: NSObject, NSApplicationDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let tracker = Tracker()
     let fx = ScreenFX()
-    let word = WordTrigger()
     // --menu-test: 사용자 설정을 건드리지 않도록 별도 저장소를 쓴다
     let defaults: UserDefaults = CommandLine.arguments.contains("--menu-test") ? UserDefaults(suiteName: "dev.typefall.menutest")! : UserDefaults.standard
     var permItem = NSMenuItem(title: "", action: #selector(openPrivacy), keyEquivalent: "")   // 메뉴를 다시 만들 때마다 새 항목으로 교체
-    var xmasOn: Bool { defaults.object(forKey: "xmas") as? Bool ?? true }
-    /// 사용자가 지정한 특별 효과 키(물리 키코드). 기본 = 없음
-    var specialKey: Int64? { (defaults.object(forKey: "fxSpecialKey") as? Int).map { Int64($0) } }
-    var capturingKey = false   // "키 지정"을 누른 뒤 다음 키 하나를 저장
     var tap: CFMachPort?
     var keyCount = 0
     var wasTrusted = false
@@ -837,15 +633,6 @@ final class App: NSObject, NSApplicationDelegate {
             if !ok { fails += 1 }
             print(ok ? "PASS" : "FAIL", "픽셀 효과", counts.joined(separator: " "))
         }
-        let xmasTitle = "특별 효과"
-        func xmasState() -> NSControl.StateValue? { item.menu?.items.first(where: { $0.title == xmasTitle })?.state }
-        for _ in 0..<3 {
-            let before = xmasState()
-            if let it = item.menu?.items.first(where: { $0.title == xmasTitle }) { _ = NSApp.sendAction(it.action!, to: it.target, from: it) }
-            let after = xmasState(), ok = before != nil && after != nil && before != after
-            if !ok { fails += 1 }
-            print(ok ? "PASS" : "FAIL", "크리스마스 토글  \(before == .on ? "켜짐" : "꺼짐") → \(after == .on ? "켜짐" : "꺼짐")")
-        }
         for name in fxTints.map({ $0.0 }) {
             click("효과 색상", name)
             let got = checked("효과 색상"), ok = got == [name]
@@ -871,10 +658,6 @@ final class App: NSObject, NSApplicationDelegate {
             fx.snowOn = pm.isEmpty || pm == "snow"; fx.starsOn = pm == "stars"; fx.natKind = fx.natPixel != nil ? .pixel : FallKind(rawValue: pm).flatMap { $0 == .snow || $0 == .stars ? nil : $0 }
             fx.rebuild()
             fx.previewUntil = ProcessInfo.processInfo.systemUptime + 8
-        }
-        if CommandLine.arguments.contains("--xmas-preview") {
-            fx.xmasOn = true; fx.rebuild()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.fx.triggerChristmas() }
         }
         buildMenu()
         ensureMonitor(prompt: true)
@@ -914,18 +697,7 @@ final class App: NSObject, NSApplicationDelegate {
         keyCount += 1
         if e.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return }
         if e.flags.contains(.maskCommand) || e.flags.contains(.maskControl) { return }
-        let code = e.getIntegerValueField(.keyboardEventKeycode)
-        if capturingKey {   // 키 지정 모드: 이 키를 저장하고 끝 (효과는 내지 않음). 표시용 글자만 함께 저장
-            capturingKey = false
-            let label = NSEvent(cgEvent: e)?.charactersIgnoringModifiers?.uppercased().trimmingCharacters(in: .whitespaces) ?? ""
-            defaults.set(Int(code), forKey: "fxSpecialKey"); defaults.set(label.isEmpty ? "#\(code)" : label, forKey: "fxSpecialKeyLabel")
-            DispatchQueue.main.async { [weak self] in self?.applyFx(); self?.buildMenu() }
-            return
-        }
         tracker.hit(ProcessInfo.processInfo.systemUptime)
-        if let sk = specialKey, code == sk { fx.triggerChristmas() }
-        // 크리스마스 단어 감지: 켜져 있을 때만, 키 위치의 진행 상태만 본다 (내용은 저장하지 않음)
-        if xmasOn, word.feed(e.getIntegerValueField(.keyboardEventKeycode)) { fx.triggerChristmas() }
     }
 
     func tick() {
@@ -963,12 +735,11 @@ final class App: NSObject, NSApplicationDelegate {
     }
     func applyFx() {
         let m = effectiveFxMode
-        let wantSnow = m == "snow", wantStars = m == "stars", wantXmas = xmasOn || specialKey != nil   // 특별 효과 키가 있으면 폭죽 레이어가 필요
+        let wantSnow = m == "snow", wantStars = m == "stars"
         let wantPixel: String? = pixelArt.effects[m] == nil ? nil : m
         let wantNat: FallKind? = wantPixel != nil ? .pixel : FallKind(rawValue: m).flatMap { $0 == .snow || $0 == .stars ? nil : $0 }
-        let structureChanged = fx.snowOn != wantSnow || fx.starsOn != wantStars || fx.xmasOn != wantXmas || fx.natKind != wantNat || fx.natPixel != wantPixel
-        fx.snowOn = wantSnow; fx.starsOn = wantStars; fx.xmasOn = wantXmas; fx.natKind = wantNat; fx.natPixel = wantPixel
-        if !xmasOn { word.reset() }
+        let structureChanged = fx.snowOn != wantSnow || fx.starsOn != wantStars || fx.natKind != wantNat || fx.natPixel != wantPixel
+        fx.snowOn = wantSnow; fx.starsOn = wantStars; fx.natKind = wantNat; fx.natPixel = wantPixel
         let name = defaults.string(forKey: "fxTint") ?? "기본"
         fx.emoji = emojiName
         fx.tint = fxTints.first(where: { $0.0 == name })?.1
@@ -1017,20 +788,6 @@ final class App: NSObject, NSApplicationDelegate {
         let tintItem = NSMenuItem(title: "효과 색상", action: nil, keyEquivalent: ""); tintItem.submenu = tintMenu
         m.addItem(tintItem)
 
-        let xm = NSMenuItem(title: "특별 효과", action: #selector(toggleXmas(_:)), keyEquivalent: "")
-        xm.target = self; xm.state = xmasOn ? .on : .off
-        m.addItem(xm)
-        let xp = NSMenuItem(title: "특별 효과 미리보기", action: #selector(previewXmas), keyEquivalent: "")
-        xp.target = self
-        m.addItem(xp)
-        let keyMenu = NSMenu()
-        let setKey = NSMenuItem(title: capturingKey ? "지정할 키를 누르세요…" : "키 지정… (다음에 누르는 키)", action: #selector(startCaptureKey), keyEquivalent: "")
-        setKey.target = self; keyMenu.addItem(setKey)
-        let clearKey = NSMenuItem(title: "지정 해제", action: specialKey == nil ? nil : #selector(clearSpecialKey), keyEquivalent: "")
-        clearKey.target = self; keyMenu.addItem(clearKey)
-        let keyItem = NSMenuItem(title: "특별 효과 키: \(specialKey == nil ? "없음" : (defaults.string(forKey: "fxSpecialKeyLabel") ?? "?"))", action: nil, keyEquivalent: "")
-        keyItem.submenu = keyMenu
-        m.addItem(keyItem)
         m.addItem(.separator())
         let denMenu = NSMenu()
         let curDen = densityName
@@ -1091,20 +848,6 @@ final class App: NSObject, NSApplicationDelegate {
         do { if loginOn { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() } }
         catch { NSLog("Typefall: 로그인 항목 변경 실패 \(error.localizedDescription)") }
         buildMenu()
-    }
-    @objc func toggleXmas(_ s: NSMenuItem) {
-        defaults.set(!xmasOn, forKey: "xmas")
-        applyFx(); buildMenu()
-    }
-    @objc func startCaptureKey() { capturingKey = true; buildMenu() }
-    @objc func clearSpecialKey() {
-        capturingKey = false
-        defaults.removeObject(forKey: "fxSpecialKey"); defaults.removeObject(forKey: "fxSpecialKeyLabel")
-        applyFx(); buildMenu()
-    }
-    @objc func previewXmas() {
-        if !fx.xmasOn { fx.xmasOn = true; fx.rebuild() }
-        fx.triggerChristmas()
     }
     @objc func pickDensity(_ s: NSMenuItem) {
         defaults.set(s.representedObject as? String, forKey: "fxDensity")
