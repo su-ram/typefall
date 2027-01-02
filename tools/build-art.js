@@ -67,14 +67,14 @@ function load(artDir = path.join(ROOT, 'art')) {
     const dir = path.join(artDir, id);
     if (!fs.statSync(dir).isDirectory()) continue;
     const e = JSON.parse(fs.readFileSync(path.join(dir, 'effect.json'), 'utf8'));
-    const ok = /^[a-z][a-z0-9]*$/.test(id) && e.ko && e.en && typeof e.enabled === 'boolean' && [e.size, e.frameMs, e.max].every((n) => Number.isInteger(n) && n > 0) && Number.isFinite(e.dot) && e.dot > 0 && isRange(e.vy) && isRange(e.drift) && Array.isArray(e.sprites) && e.sprites.length &&
+    const ok = /^[a-z][a-z0-9]*$/.test(id) && e.ko && e.en && typeof e.enabled === 'boolean' && [e.size, e.frameMs, e.max].every((n) => Number.isInteger(n) && n > 0) && Number.isFinite(e.dot) && e.dot > 0 && (e.rate === undefined || (Number.isFinite(e.rate) && e.rate > 0)) && isRange(e.vy) && isRange(e.drift) && Array.isArray(e.sprites) && e.sprites.length &&
       (!e.weights || (e.weights.length === e.sprites.length && e.weights.every((n) => Number.isInteger(n) && n > 0)));
     if (!ok) throw new Error(`art/${id}/effect.json: 빠졌거나 잘못된 항목이 있습니다`);
     const own = path.join(dir, 'palette.hex'), palette = fs.existsSync(own) ? readPalette(own) : shared;   // 색을 따로 쓰는 효과는 폴더 안에 palette.hex 를 둔다
     const sprites = e.sprites.map((name) => {
       try { return toFrames(readPng(fs.readFileSync(path.join(dir, name))), e.size, palette); } catch (err) { throw new Error(`art/${id}/${name}: ${err.message}`); }
     });
-    effects[id] = { ko: e.ko, en: e.en, enabled: e.enabled, size: e.size, dot: e.dot, frameMs: e.frameMs, max: e.max, vy: e.vy, drift: e.drift, weights: e.weights || e.sprites.map(() => 1), palette: palette.map((c) => '#' + c), sprites };
+    effects[id] = { ko: e.ko, en: e.en, enabled: e.enabled, size: e.size, dot: e.dot, frameMs: e.frameMs, max: e.max, rate: e.rate || 1, vy: e.vy, drift: e.drift, weights: e.weights || e.sprites.map(() => 1), palette: palette.map((c) => '#' + c), sprites };
   }
   return { effects };
 }

@@ -41,6 +41,7 @@ func hex(_ v: UInt32) -> CGColor {
 struct PixelEffect: Decodable {
     let ko: String, en: String, enabled: Bool
     let size: Int, dot: Double, frameMs: Int, max: Int
+    let rate: Double            // 생기는 양의 배율 (1 = 다른 효과와 같음)
     let vy: [Double], drift: [Double]
     let weights: [Int]          // 클수록 자주 나온다
     let palette: [String]
@@ -127,7 +128,7 @@ final class SnowField {
     }
 
     func step(dt dtIn: Double, rate: Double, images: [CGImage], trail: [CGImage] = [], glint: CGImage? = nil) {
-        let dt = min(dtIn, 0.1); t += dt; acc += dt * rate
+        let dt = min(dtIn, 0.1); t += dt; acc += dt * rate * (pixel?.rate ?? 1)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         while acc >= 1 {
             acc -= 1

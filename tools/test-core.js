@@ -76,6 +76,10 @@ check('지운 효과가 남아 있지 않음', ['leaves', 'cherry', 'sports', 'f
     const ok = calls.length > 0 && calls.every(([sx, sy, sw, sh, x, y, w, h, s, m]) => sx % sw === 0 && sy === 0 && sw === sh && sw % e.size === 0 && sw >= w && sw - w < e.size && Number.isInteger(x) && Number.isInteger(y) && w === h && Math.abs(w - e.size * e.dot * dpr) <= 0.5 && s === (w !== sw) && m === '1,0,0,1,0,0');
     check(`${id} 배율 ${dpr}: 정한 크기·정수 위치·정수배면 부드럽게 하기 끔`, ok, true);
   } }
+// 생기는 양: 그림이 큰 픽셀 꽃밭은 다른 효과의 60%만 내린다
+{ const spawned = (id) => { const f = new T.Falling(id); f.step(1, 20, 800, 600, 1, [{}], []); return f.count; };
+  check('픽셀 꽃밭은 다른 효과의 60%만 생김', `${spawned('garden')}/${spawned('paws')}`, '12/20');
+  check('픽셀 꽃밭 동시 개수 기준 (60의 60%)', T.FALL.garden.max, 36); }
 // 배포 버전: 맥과 윈도우가 같은 버전이어야 한다
 { const V = require('./version.js'), list = V.read();
   check('모든 파일의 버전이 같음', V.same(list) ? 'ok' : list.map((x) => `${x.file}=${x.version}`).join(' '), 'ok'); }
