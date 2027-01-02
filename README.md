@@ -5,6 +5,7 @@
 
 - **눈 / 별가루 / 네잎클로버 / 낙엽 / 벚꽃 / 비눗방울 / 고양이 발자국 / 지폐 / 체리 / 스포츠 공(농구·럭비·야구·테니스) / 패스트푸드(햄버거·피자·감자튀김·콜라)** — 위에서 아래로 떨어집니다. 타자가 빠를수록 더 많이 내리고, 멈추면 새로 생기지 않습니다. 별가루는 윤슬처럼 가끔 반짝입니다. (클로버부터 패스트푸드까지는 고유 색이라 효과 색상과 무관. 비눗방울은 떠다니다 터집니다)
 - **이모티콘 효과** — 메뉴에서 이모티콘을 입력하면 그 이모티콘이 화면에 내립니다. 원하는 이모티콘을 입력창에 직접 입력합니다.
+- **랜덤** *(Windows)* — 앱을 켤 때와 메뉴에서 랜덤을 다시 고를 때마다 효과 하나를 무작위로 뽑습니다.
 - **효과 색상** — 기본 + 파스텔 6가지(핑크, 민트, 라벤더, 피치, 노랑, 스카이) + **레인보우**(파스텔 6색을 입자마다 섞어서)
 - **파티클 양** — 조금 / 보통(기본) / 많이
 - **특별 효과 키** *(기본: 없음)* — 메뉴에서 "키 지정"을 누른 뒤 원하는 키를 누르면, 그 키를 칠 때마다 특별 효과가 터집니다. 해제도 메뉴에서.
@@ -21,8 +22,18 @@ open -a Typefall
 요구 사항: macOS 13 이상 (Apple Silicon / Intel).
 
 ### Windows
-`windows/` 폴더의 Electron 앱입니다 (같은 효과 엔진 `shared/typefall-core.js` 사용, 어느 앱에서 쳐도 화면 전체에 효과가 나옵니다).
-설치 파일은 GitHub Actions가 빌드합니다 → [Releases](https://github.com/su-ram/typefall/releases) *(준비 중)*.
+어느 앱에서 쳐도 화면 전체에 효과가 나옵니다. 설정은 트레이 아이콘에서 바꿉니다.
+
+- **설치 파일**: [Releases](https://github.com/su-ram/typefall/releases)에서 `Typefall-<버전>-win-x64.exe`를 받아 실행합니다. 설치하지 않고 쓰려면 같은 이름의 `.zip`을 받습니다.
+- **winget**: 등록된 버전이 Releases보다 늦을 수 있습니다.
+
+```powershell
+winget install --id su-ram.Typefall -e
+```
+
+요구 사항: 64비트(x64) Windows.
+
+소스에서 실행하거나 빌드하려면 (`windows/` 폴더의 Electron 앱):
 
 ```bash
 cd windows
@@ -44,7 +55,7 @@ npm run dist      # Windows 설치 파일 (Windows에서)
 ```bash
 cd macos
 ./build.sh          # build/Typefall.app (유니버설)
-./package.sh 0.1.0  # dist/Typefall-0.1.0.zip + sha256
+./package.sh        # dist/Typefall-<버전>.zip + sha256
 ```
 
 > 릴리스 빌드는 ad-hoc 서명이며 Apple 공증을 받지 않았습니다. 공증 빌드는 추후 제공 예정입니다.
