@@ -94,6 +94,31 @@
     return Array.from(s)[0];
   };
 
+  // ── 픽셀 효과: 그림은 art/ 의 PNG 가 원본 ('.' = 투명, 0~f = 팔레트 번호, 프레임마다 글자 size×size 개) ──
+  // <pixel-art> node tools/build-art.js 가 쓰는 부분. 직접 고치지 않는다
+  const PIXEL = { palette: ["#5A2E0E","#C9761A","#F7B92E","#FFE27A","#FFFBE0","#E8364F","#8E1735","#FF8A9B","#1B4F9C","#3FA7F0","#A6E4FF"], effects: {
+    retro: { ko: "레트로 아이템", en: "Retro items", enabled: false, size: 16, dot: 2, frameMs: 120, max: 30, vy: [45,90], drift: [10,25], sprites: [
+      [
+        '.....................000000........0033332200.....033222222210....032233332210...03223222212210..03223222212210..03223222212210..03223222212210..03223222212210..03223222212210...022211112210....022222222110.....0022221100........000000.....................',
+        '......................0000..........00332200.......0332222210......0322332210......0323221210......0323221210......0323221210......0323221210......0323221210......0323221210......0222112210......0222222110.......00221100..........0000......................',
+        '.......................00.............0320...........032210..........032210..........032110..........032110..........032110..........032110..........032110..........032110..........032210..........022210...........0210.............00.......................',
+        '.......................00..............00.............0310............0310............0310............0310............0310............0310............0310............0310............0310............0310.............00..............00.......................',
+        '.......................00.............0230...........012230..........012230..........011230..........011230..........011230..........011230..........011230..........011230..........012230..........012220...........0120.............00.......................',
+        '......................0000..........00223300.......0122222330......0122332230......0121223230......0121223230......0121223230......0121223230......0121223230......0121223230......0122112220......0112222220.......00112200..........0000......................'],
+      [
+        '...................................666....666.....65556..65556...65775566555556..65745555555556..65755555555556..65555555555556...655555555556.....6555555556.......65555556.........655556...........6556.............66.......................................'],
+      [
+        '....................................88888888.......8aa4999998.....8aa499999998...8aa49999999998..88888888888888...8a99a9999998....89a99a999998.....89a99a9998.......89a99998.........89a998...........8998.............88.......................................'],
+    ] },
+  } };
+  // </pixel-art>
+  /** 픽셀 효과 하나의 그림들. 점 하나 = 캔버스 1px 로 두고, 그릴 때 정수배로만 키운다 */
+  const pixelSprites = (createCanvas, e) => e.sprites.map((frames) => {
+    const n = e.size, c = createCanvas(n * frames.length, n), x = c.getContext('2d');
+    frames.forEach((dots, f) => { for (let i = 0; i < dots.length; i++) if (dots[i] !== '.') { x.fillStyle = PIXEL.palette[parseInt(dots[i], 16)]; x.fillRect(f * n + (i % n), (i / n) | 0, 1, 1); } });
+    return { strip: c, frames: frames.length };
+  });
+
   function buildSprites(createCanvas, dpr, tint, emoji) {
     const mk = (size, draw) => {
       const c = createCanvas(Math.round(size * dpr), Math.round(size * dpr));
@@ -416,6 +441,7 @@
       const el = (cx, cy, rx, ry, rot) => { x.beginPath(); x.ellipse(cx, cy, rx, ry, rot || 0, 0, TAU); x.fill(); };
       el(0, 4, 7.5, 6); el(-8, -4, 3, 3.8, -0.4); el(-3, -9, 3, 3.8, -0.1); el(3, -9, 3, 3.8, 0.1); el(8, -4, 3, 3.8, 0.4);
     }));
+    spr.pixel = {}; for (const id in PIXEL.effects) spr.pixel[id] = pixelSprites(createCanvas, PIXEL.effects[id]);
     spr.emojiRepeatable = EMOJI_REPEATABLE; spr.emojiSnowflake = EMOJIS.indexOf('❄️');
     return spr;
   }
@@ -444,6 +470,8 @@
     billiard:  { max: 30,  size: [14, 22], vy: [45, 90], drift: [10, 25], spin: [-2, 2], rot: true },
     paws:      { max: 40,  size: [14, 24], vy: [40, 80], drift: [8, 20],  spin: [-0.3, 0.3], rot: true, alpha: [0.6, 0.9] },
   };
+  // 픽셀 효과는 돌리거나 아무 크기로 늘리지 않는다 (spin 0, 크기는 점 수 × 점 크기로 고정)
+  for (const id in PIXEL.effects) { const e = PIXEL.effects[id], s = e.size * e.dot; FALL[id] = { max: e.max, size: [s, s], vy: e.vy, drift: e.drift, spin: [0, 0], alpha: [1, 1], pixel: e }; }
   const POP_TIME = 0.2;   // 방울이 터지는 시간(초)
   const NATURE_KINDS = ['emoji', 'clover', 'leaves', 'sakura', 'bubble', 'paws', 'ribbon', 'pretzel', 'money', 'strawberry', 'cherry', 'carrot', 'mandarin', 'tomato', 'fastfood', 'sports', 'billiard'];
   /**
@@ -472,6 +500,7 @@
     { id: 'tomato', ko: '토마토', en: 'Tomatoes', enabled: false },
     { id: 'billiard', ko: '당구공', en: 'Pool balls', enabled: false },
   ];
+  for (const id in PIXEL.effects) { const { ko, en, enabled } = PIXEL.effects[id]; NATURE_KINDS.push(id); EFFECTS.push({ id, ko, en, enabled }); }
   const enabledEffects = () => EFFECTS.filter((e) => e.enabled);
   class Falling {
     constructor(kind) {
@@ -488,7 +517,7 @@
         if (this.flakes.length >= maxF) continue;
         this.flakes.push({
           img: pick(images), size: rnd(c.size[0], c.size[1]),
-          x: rnd(0, W), y: -10, vy: rnd(c.vy[0], c.vy[1]),
+          x: rnd(0, W), y: c.pixel ? -c.size[0] / 2 : -10, vy: rnd(c.vy[0], c.vy[1]),
           phase: rnd(0, TAU), drift: rnd(c.drift[0], c.drift[1]), spin: rnd(c.spin[0], c.spin[1]), alpha: c.alpha ? rnd(c.alpha[0], c.alpha[1]) : rnd(0.55, 0.95),
           rot0: c.rot ? rnd(0, TAU) : 0, tw: rnd(2, 5.5), age: 0,
           popAt: c.popAt ? (Math.random() < 0.6 ? rnd(0.12, c.popAt) : c.popAt) : 0,   // 방울의 60%는 중간에서 터지고 나머지는 화면 90% 까지 내려옴
@@ -507,7 +536,18 @@
       });
       this.dust = this.dust.filter((p) => { p.life -= dt; p.y += p.vy * dt; return p.life > 0; });
     }
-    draw(ctx, glint) {
+    /** 점이 뭉개지지 않게: 점 하나를 기기 픽셀 정수 개로, 위치도 기기 픽셀에 맞추고, 부드럽게 하기를 끈다 */
+    drawPixel(ctx, dpr) {
+      const { size, dot, frameMs } = this.cfg.pixel, w = size * Math.max(1, Math.round(dot * dpr));
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1;
+      for (const f of this.flakes) {
+        const { strip, frames } = f.img, i = Math.floor((f.age * 1000) / frameMs + f.phase * 10) % frames;   // phase 로 시작 프레임을 흩뜨림
+        ctx.drawImage(strip, i * size, 0, size, size, Math.round(f.x * dpr - w / 2), Math.round(f.y * dpr - w / 2), w, w);
+      }
+      ctx.restore();
+    }
+    draw(ctx, glint, dpr = 1) {
+      if (this.cfg.pixel) { this.drawPixel(ctx, dpr); return; }
       const t = this.t, c = this.cfg;
       for (const f of this.flakes) {
         ctx.save(); ctx.translate(f.x, f.y);
@@ -666,6 +706,13 @@
       return this.tracker.smoothed > 0 || this.snow.count > 0 || this.starsF.count > 0 || this.xmas.active ||
         Object.values(this.nature).some((f) => f.count > 0);
     }
+    /** 효과 id → 그 효과가 내리는 그림들 */
+    images() {
+      const s = this.spr;
+      return { snow: s.dots, stars: s.stars, emoji: s.custom, clover: s.clovers, leaves: s.leaves, sakura: s.petals, bubble: s.bubbles, paws: s.paws, ribbon: s.ribbons, pretzel: s.pretzels, money: s.bills,
+        strawberry: s.strawberries, cherry: s.cherries, carrot: s.carrots, mandarin: s.mandarins, tomato: s.tomatoes, fastfood: s.fastfood,
+        sports: s.sports, billiard: s.billiards, ...s.pixel };
+    }
     update(dt, now) {
       dt = Math.min(dt, 0.1);
       this.tracker.update(now === undefined ? performance.now() : now);
@@ -673,9 +720,7 @@
       const den = DENSITY[normDensity(this.opts.density)] || 1, m = this.opts.mode;
       this.snow.step(dt, m === 'snow' && !idle ? lerp(1, 5, lv) * den : 0, this.W, this.H, den, this.spr.dots, []);
       this.starsF.step(dt, m === 'stars' && !idle ? lerp(1, 4, lv) * den : 0, this.W, this.H, den, this.spr.stars, this.spr.specks);
-      const imgs = { emoji: this.spr.custom, clover: this.spr.clovers, leaves: this.spr.leaves, sakura: this.spr.petals, bubble: this.spr.bubbles, paws: this.spr.paws, ribbon: this.spr.ribbons, pretzel: this.spr.pretzels, money: this.spr.bills,
-        strawberry: this.spr.strawberries, cherry: this.spr.cherries, carrot: this.spr.carrots, mandarin: this.spr.mandarins, tomato: this.spr.tomatoes, fastfood: this.spr.fastfood,
-        sports: this.spr.sports, billiard: this.spr.billiards };
+      const imgs = this.images();
       for (const k in this.nature) this.nature[k].step(dt, m === k && !idle ? lerp(1, 4, lv) * den : 0, this.W, this.H, den, imgs[k], []);
       this.xmas.update(dt, this.W, this.H, this.spr);
     }
@@ -683,12 +728,12 @@
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.clearRect(0, 0, this.W, this.H);
       this.snow.draw(ctx); this.starsF.draw(ctx, this.spr.glint);
-      for (const k in this.nature) this.nature[k].draw(ctx);
+      for (const k in this.nature) this.nature[k].draw(ctx, null, this.dpr);
       this.xmas.draw(ctx);
     }
   }
 
-  const api = { DEFAULT_EMOJI, firstEmoji, Typefall, TypingTracker, WordTrigger, Falling, Christmas, buildSprites, EMOJIS, NATURE_KINDS, EFFECTS, enabledEffects, TINTS, DENSITY, DENSITY_LEGACY, normDensity, XMAS_PATTERNS };
+  const api = { PIXEL, FALL, DEFAULT_EMOJI, firstEmoji, Typefall, TypingTracker, WordTrigger, Falling, Christmas, buildSprites, EMOJIS, NATURE_KINDS, EFFECTS, enabledEffects, TINTS, DENSITY, DENSITY_LEGACY, normDensity, XMAS_PATTERNS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Typefall = api;
 })(typeof self !== 'undefined' ? self : this);

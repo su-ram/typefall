@@ -119,6 +119,17 @@ for (const m of T.NATURE_KINDS) {
   check('메타데이터에 모든 효과가 있음', known.every((k) => ids.includes(k)) && ids.every((k) => known.includes(k)), true);
   check('enabledEffects 는 enabled 만', T.enabledEffects().every((e) => e.enabled) && T.enabledEffects().length === T.EFFECTS.filter((e) => e.enabled).length, true);
   check('모든 효과에 ko/en 이름', T.EFFECTS.every((e) => e.ko && e.en), true); }
+// 픽셀 효과: art/ 의 그림과 엔진 안의 자료가 같아야 하고, 점이 뭉개지지 않게 그려야 한다
+{ const A = require('./build-art.js'), src = fs.readFileSync(path.join(__dirname, '../shared/typefall-core.js'), 'utf8').replace(/\r\n/g, '\n');
+  check('엔진의 픽셀 그림이 art/ 와 같음 (다르면 node tools/build-art.js)', A.inject(src, A.load()) === src, true);
+  for (const id of Object.keys(T.PIXEL.effects)) for (const dpr of [1, 1.25, 1.5, 2]) {
+    const e = T.PIXEL.effects[id], calls = []; let smooth = true, xf = null;
+    const c = new Proxy({}, { get: (t, k) => (k === 'drawImage' ? (...a) => calls.push([...a.slice(1), smooth, xf]) : k === 'setTransform' ? (...a) => { xf = a.join(); } : () => {}), set: (t, k, v) => { if (k === 'imageSmoothingEnabled') smooth = v; return true; } });
+    const tf = new T.Typefall({ W: 800, H: 600, dpr, createCanvas }); tf.setOptions({ mode: id });
+    let t = 0; for (let i = 0; i < 600; i++) { t += 16; if (i % 6 === 0) tf.hit(t); tf.update(0.016, t); tf.draw(c); }
+    const ok = calls.length > 0 && calls.every(([sx, sy, sw, sh, x, y, w, h, s, m]) => sx % e.size === 0 && sy === 0 && sw === e.size && sh === e.size && Number.isInteger(x) && Number.isInteger(y) && w === h && w % e.size === 0 && s === false && m === '1,0,0,1,0,0');
+    check(`${id} 배율 ${dpr}: 정수배·정수 위치·부드럽게 하기 끔`, ok, true);
+  } }
 // 배포 버전: 맥과 윈도우가 같은 버전이어야 한다
 { const V = require('./version.js'), list = V.read();
   check('모든 파일의 버전이 같음', V.same(list) ? 'ok' : list.map((x) => `${x.file}=${x.version}`).join(' '), 'ok'); }

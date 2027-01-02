@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Typefall 효과 미리보기</title>
+<meta name="claude:search" content="Typefall의 효과가 떨어지는 모습을 밝은 바탕과 어두운 바탕에서 함께 보는 미리보기 페이지. 효과를 고르고, 크게 보고, 타자 속도와 양을 바꿀 수 있다. 아래에는 효과마다 그림을 모아 둔 목록이 있다. Typing effect preview, sprite gallery, pixel art sheet.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121318);--ink:light-dark(#16171d,#f1f1f4);--soft:light-dark(#5b5d6b,#a9abb8);--line:light-dark(#dcdde4,#33353f);--hot:light-dark(#c81e3a,#ff6b80);--day:#f4f4f6;--night:#1e1f25}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header,main,footer{padding-inline:max(16px,4vw)}
+header{padding-block:22px 16px;display:flex;flex-wrap:wrap;align-items:end;gap:6px 20px;justify-content:space-between}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0;letter-spacing:-.02em}
+h2{font-size:22px;line-height:1.2;margin:34px 0 4px;letter-spacing:-.01em}
+p{margin:0;color:var(--soft);max-width:62ch}
+#now{color:var(--ink);font-weight:600}
+#stage{display:grid;grid-template-columns:1fr 1fr;height:clamp(300px,52vh,520px)}
+#stage div{position:relative;overflow:hidden}
+#stage div:first-child,.day{background:var(--day)}#stage div:last-child,.night{background:var(--night)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#stage span{position:absolute;left:16px;bottom:12px;font-size:13px;color:#5b5d6b}
+#stage div:last-child span{color:#a9abb8}
+form{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding:14px max(16px,4vw);border-bottom:1px solid var(--line)}
+label,fieldset{display:flex;align-items:center;gap:10px;font-size:15px}
+fieldset{border:0;padding:0;margin:0}
+button,select{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+select option{color:#16171d;background:#fff}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=range]{width:140px;min-height:44px;accent-color:var(--hot)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px;margin-top:14px}
+.grid button{display:block;padding:0;text-align:left;border-radius:10px;overflow:hidden}
+.grid button[aria-pressed=true]{background:transparent;color:inherit;border-color:var(--hot);box-shadow:0 0 0 2px var(--hot)}
+.grid canvas{display:block;width:100%;height:150px}
+.grid b{display:block;padding:9px 13px 10px;font-weight:600}
+footer{padding-block:30px 40px}
+</style>
+</head>
+<body>
+<header><h1>Typefall 효과 미리보기</h1><p>지금 내리는 효과: <span id="now"></span></p></header>
+<section id="stage" aria-label="효과가 떨어지는 모습"><div><canvas></canvas><span>밝은 화면</span></div><div><canvas></canvas><span>어두운 화면</span></div></section>
+<form id="ctl">
+  <button type="button" id="play" aria-pressed="true">타자 치는 중</button>
+  <label for="speed">타자 속도 <input type="range" id="speed" min="1" max="14" value="7"></label>
+  <label for="density">양 <select id="density"><option value="s">조금</option><option value="m">보통</option><option value="l" selected>많이</option></select></label>
+  <fieldset id="zoom"><span>크기</span><button type="button" data-z="1">실제</button><button type="button" data-z="2">2배</button><button type="button" data-z="4">4배</button></fieldset>
+</form>
+<main id="list"></main>
+<footer><p>앱과 같은 효과 엔진으로 그려요. 목록의 위쪽은 크게, 아래쪽은 화면에 나오는 실제 크기예요. 맥 앱은 그림을 따로 그려서 조금 다를 수 있어요.</p></footer>
+<script src="../shared/typefall-core.js"></script>
+<script>
+{
+  const TF = self.Typefall, $ = (id) => document.getElementById(id);
+  const mem = { get() { try { return JSON.parse(localStorage.getItem('typefall-preview')) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem('typefall-preview', JSON.stringify(v)); } catch {} } };
+  const isPixel = (e) => e.id in TF.PIXEL.effects;
+  const GROUPS = [
+    ['새 픽셀 효과', '점으로 그린 새 그림이에요.', TF.EFFECTS.filter(isPixel)],
+    ['지금 메뉴에 있는 효과', '', TF.EFFECTS.filter((e) => e.enabled && !isPixel(e))],
+    ['그려 두고 숨긴 효과', '메뉴에는 아직 나오지 않아요.', TF.EFFECTS.filter((e) => !e.enabled && !isPixel(e))],
+  ];
+  const st = { mode: GROUPS[0][2][0]?.id || 'snow', speed: 7, density: 'l', zoom: 1, ...mem.get() };
+  if (!TF.EFFECTS.some((e) => e.id === st.mode)) st.mode = 'snow';
+  let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 떨어지는 모습: 밝은 쪽과 어두운 쪽. 크게 보기는 배율만 올려 엔진이 직접 크게 그린다
+  const views = [...document.querySelectorAll('#stage canvas')].map((cv) => ({ cv, ctx: cv.getContext('2d'), tf: new TF.Typefall({ dpr: 1 }) }));
+  function fit() {
+    const d = Math.min(devicePixelRatio || 1, 2);
+    for (const v of views) { const w = v.cv.clientWidth, h = v.cv.clientHeight; v.cv.width = Math.round(w * d); v.cv.height = Math.round(h * d); v.tf.resize(w / st.zoom, h / st.zoom, d * st.zoom); }
+  }
+  function apply() {
+    for (const v of views) v.tf.setOptions({ mode: st.mode, density: st.density });
+    $('now').textContent = TF.EFFECTS.find((e) => e.id === st.mode).ko;
+    for (const b of document.querySelectorAll('[data-id]')) b.setAttribute('aria-pressed', b.dataset.id === st.mode);
+    for (const b of document.querySelectorAll('[data-z]')) b.setAttribute('aria-pressed', +b.dataset.z === st.zoom);
+    $('play').setAttribute('aria-pressed', playing); $('play').textContent = playing ? '타자 치는 중' : '멈춤';
+    $('speed').value = st.speed; $('density').value = st.density;
+    mem.set(st);
+  }
+  let last = performance.now(), owed = 0;
+  const hit = (n = 1) => { for (const v of views) for (let i = 0; i < n; i++) v.tf.hit(); };
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.1); last = now;
+    if (playing) { owed += dt * st.speed; const n = Math.floor(owed); owed -= n; hit(n); }
+    for (const v of views) { v.tf.update(dt, now); v.tf.draw(v.ctx); }
+    requestAnimationFrame(frame);
+  }
+
+  // 그림 목록
+  for (const [title, note, effects] of GROUPS) if (effects.length) {
+    const h = document.createElement('h2'), p = document.createElement('p'), g = document.createElement('div');
+    h.textContent = title; p.textContent = note; g.className = 'grid';
+    for (const e of effects) { const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('b'); b.type = 'button'; b.dataset.id = e.id; t.textContent = e.ko; b.append(c, t); g.append(b); }
+    $('list').append(h, p, g);
+  }
+  const sheet = new TF.Typefall({ dpr: 4 });
+  const uniq = (a) => [...new Set(a)];
+  function drawTile(cv, id) {
+    const d = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight, x = cv.getContext('2d');
+    if (!W) return;
+    cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+    const px = TF.PIXEL.effects[id], css = getComputedStyle(document.documentElement);
+    x.fillStyle = css.getPropertyValue('--day'); x.fillRect(0, 0, cv.width / 2, cv.height);
+    x.fillStyle = css.getPropertyValue('--night'); x.fillRect(cv.width / 2, 0, cv.width, cv.height);
+    const imgs = uniq(sheet.images()[id]).slice(0, px ? 8 : 6), cfg = TF.FALL[id], real = (cfg.size[0] + cfg.size[1]) / 2;
+    const at = (im, cx, cy, size) => {
+      if (px) { const k = Math.max(1, Math.round(size * d / px.size)), w = k * px.size; x.imageSmoothingEnabled = false; x.drawImage(im.strip, 0, 0, px.size, px.size, Math.round(cx * d - w / 2), Math.round(cy * d - w / 2), w, w); }
+      else { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, (cx - size / 2) * d, (cy - size / 2) * d, size * d, size * d); }
+    };
+    for (const half of [0, 1]) {
+      const n = Math.min(imgs.length, 3), cell = W / 2 / n, big = px ? 48 : Math.min(cell - 4, 56);
+      for (let i = 0; i < n; i++) at(imgs[i], half * W / 2 + cell * (i + .5), 52, big);
+      const m = imgs.length, c2 = W / 2 / m;
+      for (let i = 0; i < m; i++) at(imgs[i], half * W / 2 + c2 * (i + .5), 120, real);
+    }
+  }
+  const tiles = () => document.querySelectorAll('[data-id]').forEach((b) => drawTile(b.firstChild, b.dataset.id));
+
+  $('list').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { st.mode = b.dataset.id; apply(); } });
+  $('zoom').addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (b) { st.zoom = +b.dataset.z; fit(); apply(); } });
+  $('play').addEventListener('click', () => { playing = !playing; apply(); });
+  $('speed').addEventListener('input', (e) => { st.speed = +e.target.value; mem.set(st); });
+  $('density').addEventListener('change', (e) => { st.density = e.target.value; apply(); });
+  $('ctl').addEventListener('submit', (e) => e.preventDefault());
+  addEventListener('keydown', (e) => { if (!e.repeat) hit(); });
+  addEventListener('resize', () => { fit(); tiles(); });
+  fit(); apply(); tiles(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
