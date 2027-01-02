@@ -1,3 +1,4 @@
+const fs = require('fs'), path = require('path');
 const T = require('../shared/typefall-core.js');
 let fails = 0;
 const check = (n, got, want) => { const ok = typeof want === 'function' ? want(got) : got === want; if (!ok) fails++; console.log(ok ? 'PASS' : 'FAIL', n, '→', got); };
