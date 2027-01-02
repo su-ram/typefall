@@ -55,6 +55,7 @@ check('조금/많이도 30% 감소(0.147/0.392)', [T.DENSITY.s, T.DENSITY.l].joi
 for (const m of T.NATURE_KINDS) {
   const r = sim(m); check(`${m} 개수(0<n≤140)`, r.peak, (v) => v > 0 && v <= 140); check(`${m} NaN 없음`, r.bad, false); check(`${m} 방치 후 active=false`, r.tf.active, false);
 }
+check('지운 효과가 남아 있지 않음', ['leaves', 'cherry', 'sports', 'fastfood'].filter((k) => T.EFFECTS.some((e) => e.id === k) || k in T.FALL || T.NATURE_KINDS.includes(k)).join(), '');
 // 효과 메타데이터(내부용): 모든 효과가 정의돼 있고 enabled 만 목록에 나온다
 { const ids = T.EFFECTS.map((e) => e.id), known = ['snow', 'stars', ...T.NATURE_KINDS];
   check('메타데이터에 모든 효과가 있음', known.every((k) => ids.includes(k)) && ids.every((k) => known.includes(k)), true);
