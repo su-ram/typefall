@@ -118,7 +118,7 @@ for (const m of T.NATURE_KINDS) {
   check('메타데이터에 모든 효과가 있음', known.every((k) => ids.includes(k)) && ids.every((k) => known.includes(k)), true);
   check('enabledEffects 는 enabled 만', T.enabledEffects().every((e) => e.enabled) && T.enabledEffects().length === T.EFFECTS.filter((e) => e.enabled).length, true);
   check('모든 효과에 ko/en 이름', T.EFFECTS.every((e) => e.ko && e.en), true); }
-// 배포 버전: 맥·윈도우·크롬이 같은 버전이어야 한다
+// 배포 버전: 맥과 윈도우가 같은 버전이어야 한다
 { const V = require('./version.js'), list = V.read();
   check('모든 파일의 버전이 같음', V.same(list) ? 'ok' : list.map((x) => `${x.file}=${x.version}`).join(' '), 'ok'); }
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
