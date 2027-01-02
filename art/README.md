@@ -31,7 +31,7 @@ art/retro/coin.png     그림. 움직이는 그림은 프레임을 가로로 이
 **바꾼 뒤**
 
 ```bash
-node tools/build-art.js   # 그림을 엔진에 넣고 크롬 사본까지 맞춤
+node tools/build-art.js   # 그림을 엔진에 넣음
 node tools/test-core.js   # 그림만 바꾸고 변환을 빠뜨리면 실패
 ```
 
