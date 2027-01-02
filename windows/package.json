@@ -1,7 +1,7 @@
 {
   "name": "typefall-windows",
   "productName": "Typefall",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Snow, stardust, cherry blossoms and more that fall across your whole screen as you type.",
   "main": "src/main.js",
   "license": "MIT",
