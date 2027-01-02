@@ -1,0 +1,12 @@
+{
+  "ko": "레트로 아이템",
+  "en": "Retro items",
+  "enabled": false,
+  "size": 16,
+  "dot": 2,
+  "frameMs": 120,
+  "max": 30,
+  "vy": [45, 90],
+  "drift": [10, 25],
+  "sprites": ["coin.png", "heart.png", "gem.png"]
+}
