@@ -58,7 +58,6 @@ footer{padding-block:30px 40px}
   const GROUPS = [
     ['새 픽셀 효과', '점으로 그린 새 그림이에요.', TF.EFFECTS.filter(isPixel)],
     ['지금 메뉴에 있는 효과', '', TF.EFFECTS.filter((e) => e.enabled && !isPixel(e))],
-    ['그려 두고 숨긴 효과', '메뉴에는 아직 나오지 않아요.', TF.EFFECTS.filter((e) => !e.enabled && !isPixel(e))],
   ];
   const st = { mode: GROUPS[0][2][0]?.id || 'snow', speed: 7, density: 'l', zoom: 1, ...mem.get() };
   if (!TF.EFFECTS.some((e) => e.id === st.mode)) st.mode = 'snow';

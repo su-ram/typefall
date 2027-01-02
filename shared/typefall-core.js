@@ -190,7 +190,6 @@
       for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]);
       x.closePath(); x.fill();
     };
-    const shade = (hex, k) => { const c = hexRgb(hex).map((v) => clamp(Math.round(v * k), 0, 255)); return `rgb(${c[0]},${c[1]},${c[2]})`; };
     const dotOf = (hex) => mk(16, (x) => glow(x, 8, 8, hexRgb(hex), 8, 1));
     const tints = tint ? (Array.isArray(tint) ? tint : [tint]) : null;   // 색 하나 또는 여러 색(레인보우)
     const dots = (tints || ['#BFE0FF']).map(dotOf);
@@ -258,48 +257,7 @@
       x.strokeStyle = `rgba(${a2},0.9)`; x.beginPath(); x.arc(0, 0, 13, st + Math.PI, st + Math.PI + 1.2); x.stroke();
       x.fillStyle = 'rgba(255,255,255,0.9)'; x.beginPath(); x.ellipse(Math.cos(hl) * 7, Math.sin(hl) * 7, 3.2 * hs, 1.8 * hs, hl + Math.PI / 2, 0, TAU); x.fill();
     }));
-    // ── 리본 🎀 / 프레첼 🥨 / 지폐 💵 (이모지 모양을 참고해 직접 그림) ──
-    const bow = (c) => mk(40, (x) => {   // 통통한 리본 매듭: 둥근 고리 두 개 + 땡땡이 무늬 + 짧은 꼬리
-      x.translate(20, 20); x.lineJoin = 'round';
-      const dark = shade(c, 0.68), mid = shade(c, 0.84), light = shade(c, 1.3);
-      x.lineWidth = 1.3; x.strokeStyle = dark;
-      for (const sgn of [-1, 1]) {   // 꼬리
-        x.fillStyle = mid; x.beginPath(); x.moveTo(sgn * 1, 4); x.lineTo(sgn * 9, 15); x.lineTo(sgn * 6, 14.5); x.lineTo(sgn * 5.5, 17.5); x.lineTo(sgn * 0, 8); x.closePath(); x.fill(); x.stroke();
-      }
-      for (const sgn of [-1, 1]) {   // 고리(바깥 + 안쪽 구멍)
-        x.fillStyle = c; x.beginPath(); x.moveTo(sgn * 2, 0); x.bezierCurveTo(sgn * 4, -16, sgn * 19, -17, sgn * 19, -6); x.bezierCurveTo(sgn * 19, 6, sgn * 7, 9, sgn * 2, 2); x.closePath(); x.fill(); x.stroke();
-        x.fillStyle = dark; x.beginPath(); x.moveTo(sgn * 4.5, -0.5); x.bezierCurveTo(sgn * 6, -9, sgn * 14, -10, sgn * 14, -5); x.bezierCurveTo(sgn * 14, 0, sgn * 9, 3, sgn * 4.5, 1.5); x.closePath(); x.fill();
-        x.save(); x.beginPath(); x.moveTo(sgn * 2, 0); x.bezierCurveTo(sgn * 4, -16, sgn * 19, -17, sgn * 19, -6); x.bezierCurveTo(sgn * 19, 6, sgn * 7, 9, sgn * 2, 2); x.closePath(); x.clip();
-        x.fillStyle = 'rgba(255,255,255,0.8)'; for (const [px, py] of [[sgn * 12, -13], [sgn * 17, -8], [sgn * 16, 2], [sgn * 9, 6], [sgn * 8, -15]]) { x.beginPath(); x.arc(px, py, 1.25, 0, TAU); x.fill(); }
-        x.restore();
-        x.fillStyle = light; x.globalAlpha = 0.5; x.beginPath(); x.ellipse(sgn * 11, -13.5, 4.5, 1.6, sgn * -0.3, 0, TAU); x.fill(); x.globalAlpha = 1;
-      }
-      x.fillStyle = c; x.beginPath(); x.arc(0, 1, 4.6, 0, TAU); x.fill(); x.stroke();   // 매듭
-      x.fillStyle = light; x.globalAlpha = 0.6; x.beginPath(); x.ellipse(-1.3, -0.7, 1.6, 1, -0.4, 0, TAU); x.fill(); x.globalAlpha = 1;
-    });
-    const streamer = (c) => mk(40, (x) => {   // 돌돌 말린 새틴 리본 띠
-      x.translate(20, 20); x.lineCap = 'butt'; x.lineJoin = 'round';
-      const path = () => { x.beginPath(); x.moveTo(-14, -15); x.bezierCurveTo(6, -18, 15, -6, 3, -1); x.bezierCurveTo(-10, 4, -7, 15, 14, 15); };
-      x.strokeStyle = shade(c, 0.66); x.lineWidth = 8.4; path(); x.stroke();
-      x.strokeStyle = c; x.lineWidth = 6.4; path(); x.stroke();
-      x.strokeStyle = shade(c, 1.3); x.globalAlpha = 0.6; x.lineWidth = 1.6; x.save(); x.translate(-0.9, -0.9); path(); x.stroke(); x.restore(); x.globalAlpha = 1;
-    });
-    spr.ribbons = ['#F2557A', '#FF8FB1', '#4F8DF0', '#9B5DE5', '#F2B233'].map(bow).concat(['#F2557A', '#4FC3A1', '#F2B233', '#9B5DE5'].map(streamer));
-    spr.pretzels = [['#8A4B16', '#B8672A', '#E0A25A'], ['#7A3F10', '#A85C22', '#D69A50']].map(([dk, md, lt]) => mk(40, (x) => {
-      x.translate(20, 20); x.lineCap = 'round'; x.lineJoin = 'round';
-      const arc = () => { x.beginPath(); x.moveTo(-11, 11); x.bezierCurveTo(-7, 18, 7, 18, 11, 11); };
-      const armR = () => { x.beginPath(); x.moveTo(-10, 12); x.bezierCurveTo(-3, 6, 4, -4, 8, -9); x.bezierCurveTo(11, -14, 17, -12, 16, -4); x.bezierCurveTo(15, 3, 13, 7, 11, 11); };
-      const armL = () => { x.beginPath(); x.moveTo(10, 12); x.bezierCurveTo(3, 6, -4, -4, -8, -9); x.bezierCurveTo(-11, -14, -17, -12, -16, -4); x.bezierCurveTo(-15, 3, -13, 7, -11, 11); };
-      for (const p of [arc, armR, armL]) {   // 위에 오는 팔은 어두운 테두리가 먼저 깔려 겹침이 보인다
-        x.strokeStyle = dk; x.lineWidth = 8.6; p(); x.stroke();
-        x.strokeStyle = md; x.lineWidth = 6; p(); x.stroke();
-        x.strokeStyle = lt; x.globalAlpha = 0.6; x.lineWidth = 1.6; x.save(); x.translate(-0.8, -1.2); p(); x.stroke(); x.restore(); x.globalAlpha = 1;
-      }
-      x.fillStyle = '#FFFFFF';   // 굵은 소금
-      for (const [px, py, r] of [[-13, -9, 1.3], [-9.5, -11.5, 1.1], [-16, -4, 1.1], [13, -9, 1.3], [9.5, -11.5, 1.1], [16, -4, 1.1], [0, 0.5, 1.2], [-6, 5, 1.2], [6, 5, 1.2], [-3, 14.5, 1.1], [3, 14.5, 1.1], [-12.5, 5, 1.1], [12.5, 5, 1.1]]) {
-        x.beginPath(); x.ellipse(px, py, r * 1.2, r, px * 0.1, 0, TAU); x.fill();
-      }
-    }));
+    // ── 지폐 💵 (이모지 모양을 참고해 직접 그림) ──
     const note = ([base, edge, mark]) => mk(40, (x) => {
       x.translate(20, 20);
       const rr = (w, h, r) => { x.beginPath(); x.moveTo(-w + r, -h); x.lineTo(w - r, -h); x.quadraticCurveTo(w, -h, w, -h + r); x.lineTo(w, h - r); x.quadraticCurveTo(w, h, w - r, h); x.lineTo(-w + r, h); x.quadraticCurveTo(-w, h, -w, h - r); x.lineTo(-w, -h + r); x.quadraticCurveTo(-w, -h, -w + r, -h); x.closePath(); };
@@ -313,67 +271,6 @@
     spr.bills = [
       note(['#8FD19E', '#3E8E5A', '#3E8E5A']), note(['#F5D98A', '#B9892A', '#B9892A']), note(['#9CC7F0', '#3F6FA8', '#3F6FA8']), note(['#F2B8C6', '#B0536B', '#B0536B']),   // 초록·노랑·파랑·분홍 지폐
     ];
-    // ── 과일·채소(각각 따로 선택): 딸기 🍓 / 당근 🥕 / 귤 🍊 / 토마토 🍅 ──
-    const leafStar = (x, cx, cy, n, r, c) => {   // 꼭지 잎
-      x.fillStyle = c; x.beginPath();
-      for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, rr = i % 2 ? r * 0.35 : r; x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr * 1.2, cy + Math.sin(a) * rr * 0.7); }
-      x.closePath(); x.fill();
-    };
-    const strawberry = mk(40, (x) => {   // 어깨가 넓고 통통한 딸기, 윤기 + 큰 씨 + 늘어진 꼭지잎
-      x.translate(20, 21); x.lineJoin = 'round'; x.lineCap = 'round';
-      const body = () => { x.beginPath(); x.moveTo(0, 18); x.bezierCurveTo(-7, 16, -16, 6, -15.5, -4); x.bezierCurveTo(-15, -11, -8, -14, 0, -12); x.bezierCurveTo(8, -14, 15, -11, 15.5, -4); x.bezierCurveTo(16, 6, 7, 16, 0, 18); x.closePath(); };
-      body(); x.fillStyle = '#E02F45'; x.fill();
-      x.save(); body(); x.clip();
-      glow(x, 7, 9, [150, 15, 35], 14, 0.55);   // 아래 오른쪽 그늘
-      glow(x, -6, -4, [255, 150, 160], 11, 0.6);   // 위 왼쪽 윤기
-      x.restore();
-      body(); x.strokeStyle = '#A81A2E'; x.lineWidth = 1.2; x.stroke();
-      for (const [px, py, a] of [[-8, -4, -0.3], [0, -6, 0], [8, -4, 0.3], [-11, 2, -0.5], [-4, 1, -0.15], [4, 1, 0.15], [11, 2, 0.5], [-7, 8, -0.4], [0, 7, 0], [7, 8, 0.4], [-3, 13, -0.2], [3, 13, 0.2]]) {   // 씨(작은 물방울)
-        x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = '#FFE58A'; x.strokeStyle = 'rgba(150,20,35,0.55)'; x.lineWidth = 0.7;
-        x.beginPath(); x.ellipse(0, 0, 1.1, 1.8, 0, 0, TAU); x.fill(); x.stroke(); x.restore();
-      }
-      x.fillStyle = 'rgba(255,255,255,0.5)'; x.beginPath(); x.ellipse(-9.5, -7, 3, 1.5, -0.7, 0, TAU); x.fill();
-      x.fillStyle = '#3BAA4E'; x.strokeStyle = '#25803A'; x.lineWidth = 1;   // 꼭지잎: 어깨 위로 늘어짐
-      for (const a of [-2.7, -2.0, -1.1, -0.4, 0.3, -1.57]) {
-        x.save(); x.translate(0, -12.5); x.rotate(a + Math.PI / 2); x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(2.6, 4, 0, 9); x.quadraticCurveTo(-2.6, 4, 0, 0); x.closePath(); x.fill(); x.stroke(); x.restore();
-      }
-      x.strokeStyle = '#2E8B3E'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -12); x.quadraticCurveTo(1, -16, 3.5, -18); x.stroke();   // 꼭지
-    });
-    const carrot = mk(40, (x) => {
-      x.translate(20, 20); x.lineJoin = 'round';
-      x.fillStyle = '#4CAF50';   // 잎
-      for (const [a, l] of [[-0.5, 9], [0, 11], [0.5, 9]]) { x.save(); x.translate(0, -10); x.rotate(a); x.beginPath(); x.ellipse(0, -l / 2, 2.2, l / 2, 0, 0, TAU); x.fill(); x.restore(); }
-      x.beginPath(); x.moveTo(-7.5, -9); x.bezierCurveTo(-8, -12, 8, -12, 7.5, -9); x.bezierCurveTo(7, 3, 3, 13, 0, 19); x.bezierCurveTo(-3, 13, -7, 3, -7.5, -9); x.closePath();
-      x.fillStyle = '#F28C28'; x.fill(); x.strokeStyle = '#C9690F'; x.lineWidth = 1.2; x.stroke();
-      glow(x, -3, -2, [255, 200, 120], 8, 0.5);
-      x.strokeStyle = '#D9701A'; x.lineWidth = 1; x.beginPath(); for (const [a, b, c] of [[-5, -3, 3], [1, 2, -3], [-3, 7, 2], [0, 12, -1]]) { x.moveTo(a - 2.2, b); x.lineTo(a + 2.2 + c * 0.2, b); } x.stroke();
-    });
-    const roundFruit = (base, edge, hi, ry, stem) => mk(40, (x) => {
-      x.translate(20, 21); x.lineJoin = 'round';
-      x.beginPath(); x.ellipse(0, 1, 14, ry, 0, 0, TAU); x.fillStyle = base; x.fill(); x.strokeStyle = edge; x.lineWidth = 1.2; x.stroke();
-      glow(x, -5, -4, hexRgb(hi), 10, 0.6);
-      x.fillStyle = 'rgba(255,255,255,0.55)'; x.beginPath(); x.ellipse(-7, -5, 3.2, 1.8, -0.7, 0, TAU); x.fill();
-      stem(x);
-    });
-    const mandarin = roundFruit('#FF9F1C', '#D97A0B', '#FFD28A', 12.5, (x) => {
-      x.fillStyle = 'rgba(190,100,0,0.45)'; for (const [px, py] of [[4, 4], [8, -2], [-2, 8], [-8, 5], [2, -5], [-4, 0], [7, 8]]) { x.beginPath(); x.arc(px, py, 0.6, 0, TAU); x.fill(); }
-      x.fillStyle = '#2E8B3E'; x.fillRect(-1, -13, 2, 3.5); leafStar(x, 0, -11, 5, 4.6, '#3BAA4E');
-      x.fillStyle = '#4CBF5A'; x.beginPath(); x.ellipse(5, -14, 4.2, 2, -0.5, 0, TAU); x.fill();   // 잎사귀
-    });
-    const tomato = roundFruit('#E53935', '#B71C1C', '#FF9A8F', 12, (x) => { leafStar(x, 0, -10.5, 5, 7.5, '#2E9B45'); x.fillStyle = '#2E8B3E'; x.fillRect(-1, -17, 2, 5); });
-    spr.strawberries = [strawberry]; spr.carrots = [carrot]; spr.mandarins = [mandarin]; spr.tomatoes = [tomato];
-    // ── 당구·포켓볼 🎱 ──
-    const ball = (base, edge, details) => mk(40, (x) => {
-      x.translate(20, 20); x.lineJoin = 'round'; x.lineCap = 'round';
-      x.beginPath(); x.arc(0, 0, 16, 0, TAU); x.fillStyle = base; x.fill();
-      x.save(); x.clip(); details(x); glow(x, -6, -7, [255, 255, 255], 13, 0.4); x.restore();   // 무늬 + 반사광은 공 안쪽에만
-      x.beginPath(); x.arc(0, 0, 16, 0, TAU); x.strokeStyle = edge; x.lineWidth = 1.4; x.stroke();
-    });
-    const pool = (n, c) => ball(c, 'rgba(0,0,0,0.55)', (x) => {
-      x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(0, 0, 7, 0, TAU); x.fill();
-      x.fillStyle = '#111111'; x.font = 'bold 9px "Helvetica Neue",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), 0, 0.6);
-    });
-    spr.billiards = [pool(8, '#1B1B1B'), pool(1, '#F6C42B'), pool(2, '#2457C5'), pool(3, '#D1352B'), pool(4, '#6A2C91')];
     spr.paws = (tints || ['#8D6E63', '#F4A6B8', '#9AA5B1', '#FFB74D']).map((c) => mk(32, (x) => {
       x.translate(16, 16); x.fillStyle = c;
       const el = (cx, cy, rx, ry, rot) => { x.beginPath(); x.ellipse(cx, cy, rx, ry, rot || 0, 0, TAU); x.fill(); };
@@ -393,20 +290,13 @@
     sakura: { max: 70, size: [9, 16],  vy: [30, 60],  drift: [25, 50], spin: [-1.5, 1.5], rot: true, flip: true },
     // fade = 나타나는 시간(초), popAt = 화면 높이의 이 비율까지 내려오면 살짝 커지며 터짐
     bubble:    { max: 30,  size: [14, 30], vy: [25, 55], drift: [20, 40], spin: [0, 0], fade: 0.25, popAt: 0.9, alpha: [0.6, 0.95] },
-    ribbon:    { max: 40,  size: [16, 26], vy: [40, 80], drift: [20, 40], spin: [-1.5, 1.5], rot: true, flip: true },
-    pretzel:   { max: 30,  size: [16, 26], vy: [45, 85], drift: [10, 25], spin: [-1.5, 1.5], rot: true },
     money:     { max: 40,  size: [20, 32], vy: [50, 95], drift: [30, 60], spin: [-1.5, 1.5], rot: true, flip: true },
-    strawberry: { max: 35, size: [16, 26], vy: [45, 90], drift: [15, 35], spin: [-1.5, 1.5], rot: true },
-    carrot:    { max: 35,  size: [16, 26], vy: [45, 90], drift: [15, 35], spin: [-1.5, 1.5], rot: true },
-    mandarin:  { max: 35,  size: [16, 26], vy: [45, 90], drift: [15, 35], spin: [-1.5, 1.5], rot: true },
-    tomato:    { max: 35,  size: [16, 26], vy: [45, 90], drift: [15, 35], spin: [-1.5, 1.5], rot: true },
-    billiard:  { max: 30,  size: [14, 22], vy: [45, 90], drift: [10, 25], spin: [-2, 2], rot: true },
     paws:      { max: 40,  size: [14, 24], vy: [40, 80], drift: [8, 20],  spin: [-0.3, 0.3], rot: true, alpha: [0.6, 0.9] },
   };
   // 픽셀 효과는 돌리거나 아무 크기로 늘리지 않는다 (spin 0, 크기는 점 수 × 점 크기로 고정)
   for (const id in PIXEL.effects) { const e = PIXEL.effects[id], s = e.size * e.dot; FALL[id] = { max: e.max, size: [s, s], vy: e.vy, drift: e.drift, spin: [0, 0], alpha: [1, 1], pixel: e }; }
   const POP_TIME = 0.2;   // 방울이 터지는 시간(초)
-  const NATURE_KINDS = ['emoji', 'clover', 'sakura', 'bubble', 'paws', 'ribbon', 'pretzel', 'money', 'strawberry', 'carrot', 'mandarin', 'tomato', 'billiard'];
+  const NATURE_KINDS = ['emoji', 'clover', 'sakura', 'bubble', 'paws', 'money'];
   /**
    * 효과 메타데이터 (내부용, 코드로만 관리). 메뉴·팝업의 효과 목록은 여기서 만든다.
    * enabled: false 로 두면 목록에서 빠진다(시안·보류 효과). 저장된 설정이 꺼진 효과를 가리키면 눈을 내린다.
@@ -420,14 +310,6 @@
     { id: 'bubble', ko: '비눗방울', en: 'Bubbles', enabled: true },
     { id: 'paws', ko: '고양이 발자국', en: 'Cat paws', enabled: true },
     { id: 'money', ko: '지폐', en: 'Banknotes', enabled: true },
-    // 시안 단계(스프라이트만 있고 메뉴에는 노출하지 않음)
-    { id: 'ribbon', ko: '리본', en: 'Ribbons', enabled: false },
-    { id: 'pretzel', ko: '프레첼', en: 'Pretzels', enabled: false },
-    { id: 'strawberry', ko: '딸기', en: 'Strawberries', enabled: false },
-    { id: 'carrot', ko: '당근', en: 'Carrots', enabled: false },
-    { id: 'mandarin', ko: '귤', en: 'Mandarins', enabled: false },
-    { id: 'tomato', ko: '토마토', en: 'Tomatoes', enabled: false },
-    { id: 'billiard', ko: '당구공', en: 'Pool balls', enabled: false },
   ];
   for (const id in PIXEL.effects) { const { ko, en, enabled } = PIXEL.effects[id]; NATURE_KINDS.push(id); EFFECTS.push({ id, ko, en, enabled }); }
   const enabledEffects = () => EFFECTS.filter((e) => e.enabled);
@@ -540,8 +422,7 @@
     /** 효과 id → 그 효과가 내리는 그림들 */
     images() {
       const s = this.spr;
-      return { snow: s.dots, stars: s.stars, emoji: s.custom, clover: s.clovers, sakura: s.petals, bubble: s.bubbles, paws: s.paws, ribbon: s.ribbons, pretzel: s.pretzels, money: s.bills,
-        strawberry: s.strawberries, carrot: s.carrots, mandarin: s.mandarins, tomato: s.tomatoes, billiard: s.billiards, ...s.pixel };
+      return { snow: s.dots, stars: s.stars, emoji: s.custom, clover: s.clovers, sakura: s.petals, bubble: s.bubbles, paws: s.paws, money: s.bills, ...s.pixel };
     }
     update(dt, now) {
       dt = Math.min(dt, 0.1);
