@@ -15,6 +15,7 @@ emojiCustom.addEventListener('change', () => { if (emojiCustom.value.trim()) set
 document.getElementById('mode').addEventListener('change', (e) => { emojiBox.hidden = e.target.value !== 'emoji'; });
 
 chrome.storage.sync.get(DEFAULTS, (v) => {
+  v.mode = self.Typefall.normMode(v.mode);   // 지워진 효과(종이비행기 등)가 저장돼 있으면 기본 효과로 표시
   showKey(v.specialKey, v.specialKeyLabel);
   emojiCustom.value = self.Typefall.firstEmoji(v.emoji); emojiBox.hidden = v.mode !== 'emoji';
   for (const k of ['mode', 'tint', 'density', 'xmas']) {

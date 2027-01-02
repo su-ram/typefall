@@ -473,6 +473,8 @@
     { id: 'billiard', ko: '당구공', en: 'Pool balls', enabled: false },
   ];
   const enabledEffects = () => EFFECTS.filter((e) => e.enabled);
+  /** 저장된 효과 id 확인. 지워졌거나 꺼진 효과를 가리키면 기본(눈)으로 바꾼다 */
+  const normMode = (m) => (m === 'off' || enabledEffects().some((e) => e.id === m) ? m : 'snow');
   class Falling {
     constructor(kind) {
       this.kind = kind === true ? 'stars' : kind === false || !kind ? 'snow' : kind;
@@ -688,7 +690,7 @@
     }
   }
 
-  const api = { DEFAULT_EMOJI, firstEmoji, Typefall, TypingTracker, WordTrigger, Falling, Christmas, buildSprites, EMOJIS, NATURE_KINDS, EFFECTS, enabledEffects, TINTS, DENSITY, DENSITY_LEGACY, normDensity, XMAS_PATTERNS };
+  const api = { DEFAULT_EMOJI, firstEmoji, Typefall, TypingTracker, WordTrigger, Falling, Christmas, buildSprites, EMOJIS, NATURE_KINDS, EFFECTS, enabledEffects, normMode, TINTS, DENSITY, DENSITY_LEGACY, normDensity, XMAS_PATTERNS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Typefall = api;
 })(typeof self !== 'undefined' ? self : this);
