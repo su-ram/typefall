@@ -11,6 +11,7 @@ done
 lipo -create -output "$APP/Contents/MacOS/Typefall" build/Typefall-arm64 build/Typefall-x86_64
 rm -f build/Typefall-arm64 build/Typefall-x86_64
 [ -f AppIcon.icns ] && cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp pixel-art.json "$APP/Contents/Resources/pixel-art.json"   # 픽셀 효과 그림 (tools/build-art.js 가 만든다)
 cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

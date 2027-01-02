@@ -36,11 +36,44 @@ func hex(_ v: UInt32) -> CGColor {
     CGColor(srgbRed: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
 }
 
+/// 픽셀 효과: 그림은 저장소의 art/ 가 원본이고, 앱 안의 pixel-art.json 을 실행할 때 읽는다 (Windows·Chrome 과 같은 자료).
+/// 글자 하나가 점 하나: '.' = 투명, 0~f = 팔레트 번호. 프레임마다 size×size 글자.
+struct PixelEffect: Decodable {
+    let ko: String, en: String, enabled: Bool
+    let size: Int, dot: Int, frameMs: Int, max: Int
+    let vy: [Double], drift: [Double]
+    let sprites: [[String]]
+}
+struct PixelArt: Decodable { let palette: [String]; let effects: [String: PixelEffect] }
+/// 파일이 없거나 깨졌으면 픽셀 효과만 빠지고 나머지는 그대로 돈다
+let pixelArt: PixelArt = {
+    guard let url = Bundle.main.url(forResource: "pixel-art", withExtension: "json"), let data = try? Data(contentsOf: url),
+          let art = try? JSONDecoder().decode(PixelArt.self, from: data) else { NSLog("Typefall: pixel-art.json 을 읽지 못했습니다"); return PixelArt(palette: [], effects: [:]) }
+    return art
+}()
+extension PixelArt {
+    /// 그림마다 프레임 이미지 목록. 점 하나 = 이미지 1픽셀, 키우기는 레이어가 정수배로 한다
+    func images(_ e: PixelEffect) -> [[CGImage]] {
+        let colors = palette.map { hex(UInt32($0.dropFirst(), radix: 16) ?? 0) }
+        return e.sprites.map { $0.map { dots in
+            let c = CGContext(data: nil, width: e.size, height: e.size, bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            for (i, ch) in dots.enumerated() {
+                guard let k = ch.hexDigitValue, k < colors.count else { continue }
+                c.setFillColor(colors[k]); c.fill(CGRect(x: i % e.size, y: e.size - 1 - i / e.size, width: 1, height: 1))   // 그림은 위에서부터, 좌표는 아래에서부터
+            }
+            return c.makeImage()!
+        } }
+    }
+}
+
 /// 눈/별가루: 위에서 생성되어 아래로만 떨어진다 (레이어 좌표는 y가 위로 증가 → 아래로 = y 감소)
-enum FallKind: String, CaseIterable { case snow, stars, emoji, clover, leaves, sakura, bubble, paws, money, cherry, sports, fastfood }
+enum FallKind: String, CaseIterable { case snow, stars, emoji, clover, leaves, sakura, bubble, paws, money, cherry, sports, fastfood, pixel }
 
 final class SnowField {
-    final class Flake { let layer = CALayer(); let glint = CALayer(); var x = 0.0, y = 0.0, vy = 0.0, phase = 0.0, drift = 0.0, spin = 0.0, rot0 = 0.0, tw = 0.0, d = 0.0, age = 0.0, alpha = 1.0, popT: Double? = nil, popAt: Double? = nil }
+    final class Flake { let layer = CALayer(); let glint = CALayer(); var x = 0.0, y = 0.0, vy = 0.0, phase = 0.0, drift = 0.0, spin = 0.0, rot0 = 0.0, tw = 0.0, d = 0.0, age = 0.0, alpha = 1.0, popT: Double? = nil, popAt: Double? = nil
+        var frames: [CGImage] = [], frame = 0   // 픽셀 효과의 프레임들과 지금 보이는 프레임
+    }
     final class Dust { let layer = CALayer(); var y = 0.0, vy = 0.0, life = 0.0, maxLife = 1.0, alpha = 1.0 }
     let root = CALayer()
     let size: CGSize
@@ -53,8 +86,14 @@ final class SnowField {
         var alpha: ClosedRange<Double> = 0.55...0.95
         var rot = false, flip = false, fade = 0.0, popAt: Double? = nil
     }
+    let pixel: PixelEffect?, pixelImages: [[CGImage]]   // kind == .pixel 일 때만
+    let scale: Double                                    // 화면 배율(1pt = 기기 픽셀 몇 개). 픽셀 그림을 기기 픽셀에 맞추는 데 쓴다
     var cfg: Cfg {
         switch kind {
+        case .pixel:   // 돌리거나 아무 크기로 늘리지 않는다
+            guard let p = pixel else { return Cfg(max: 0, size: 1...1, vy: 1...1, drift: 0...0, spin: 0...0) }
+            let s = Double(p.size * p.dot)
+            return Cfg(max: p.max, size: s...s, vy: p.vy[0]...p.vy[1], drift: p.drift[0]...p.drift[1], spin: 0...0, alpha: 1...1)
         case .emoji: return Cfg(max: 40, size: 20...32, vy: 45...90, drift: 15...35, spin: -1.5...1.5, rot: true)
         case .snow: return Cfg(max: 70, size: 6...14, vy: 55...100, drift: 6...20, spin: -1.5...1.5)
         case .stars: return Cfg(max: 50, size: 9...17, vy: 45...85, drift: 6...20, spin: -1.5...1.5)
@@ -77,7 +116,11 @@ final class SnowField {
     var maxFlakes: Int { Int(Double(cfg.max) * density) } // 개수 상한
     var maxDust: Int { Int(160 * density) }
 
-    init(size: CGSize, kind: FallKind) { self.size = size; self.kind = kind; root.frame = CGRect(origin: .zero, size: size) }
+    init(size: CGSize, kind: FallKind, pixel: PixelEffect? = nil, scale: CGFloat = 2) {
+        self.size = size; self.kind = kind; self.pixel = pixel; self.scale = Double(scale)
+        pixelImages = pixel.map { pixelArt.images($0) } ?? []
+        root.frame = CGRect(origin: .zero, size: size)
+    }
 
     func step(dt dtIn: Double, rate: Double, images: [CGImage], trail: [CGImage] = [], glint: CGImage? = nil) {
         let dt = min(dtIn, 0.1); t += dt; acc += dt * rate
@@ -86,12 +129,16 @@ final class SnowField {
             acc -= 1
             if flakes.count >= maxFlakes { continue }
             let c = cfg; let f = Flake(); let d = Double.random(in: c.size); f.d = d
-            f.layer.contents = images.randomElement()!
+            if kind == .pixel {
+                guard let fr = pixelImages.randomElement(), !fr.isEmpty else { continue }
+                f.frames = fr; f.layer.contents = fr[0]
+                f.layer.magnificationFilter = .nearest; f.layer.minificationFilter = .nearest   // 점이 뭉개지지 않게 부드럽게 늘리기를 끈다
+            } else { f.layer.contents = images.randomElement()! }
             f.layer.bounds = CGRect(x: 0, y: 0, width: d, height: d)
             if let pa = c.popAt { f.popAt = Double.random(in: 0...1) < 0.6 ? Double.random(in: 0.12...pa) : pa }   // 방울의 60%는 중간에서 터짐
             f.alpha = Double.random(in: c.alpha); f.layer.opacity = Float(f.alpha)
             f.x = Double.random(in: 0...Double(size.width))
-            f.y = Double(size.height) + 10 // 화면 맨 위
+            f.y = Double(size.height) + (kind == .pixel ? d / 2 : 10) // 화면 맨 위
             f.vy = Double.random(in: c.vy)
             f.phase = Double.random(in: 0...6.28); f.drift = Double.random(in: c.drift)
             f.spin = Double.random(in: c.spin); f.tw = Double.random(in: 2...5.5)
@@ -112,7 +159,11 @@ final class SnowField {
             let c = cfg
             f.age += dt
             if let pa = f.popAt, f.y <= Double(size.height) * (1 - pa) { f.popT = 0 }
-            f.layer.position = CGPoint(x: f.x, y: f.y)
+            if let px = pixel {   // 위치를 기기 픽셀에 맞추고, 프레임을 넘긴다 (phase 로 시작 프레임을 흩뜨림)
+                f.layer.position = CGPoint(x: (f.x * scale).rounded() / scale, y: (f.y * scale).rounded() / scale)
+                let i = Int(f.age * 1000 / Double(px.frameMs) + f.phase * 10) % f.frames.count
+                if i != f.frame { f.frame = i; f.layer.contents = f.frames[i] }
+            } else { f.layer.position = CGPoint(x: f.x, y: f.y) }
             if natural && f.popT == nil { // 회전 (+ 뒤집히며 팔랑), 나타날 때 서서히 (fade)
                 var a = f.alpha
                 if c.fade > 0 { a *= min(1, max(0, f.age / c.fade)) }
@@ -356,7 +407,7 @@ let fxModes: [FxMode] = [
     FxMode(key: "snow", title: "눈"), FxMode(key: "emoji", title: "이모티콘"), FxMode(key: "stars", title: "별가루"), FxMode(key: "clover", title: "네잎클로버"), FxMode(key: "leaves", title: "낙엽"),
     FxMode(key: "sakura", title: "벚꽃"), FxMode(key: "bubble", title: "비눗방울"), FxMode(key: "paws", title: "고양이 발자국"), FxMode(key: "money", title: "지폐"),
     FxMode(key: "cherry", title: "체리"), FxMode(key: "sports", title: "스포츠 공"), FxMode(key: "fastfood", title: "패스트푸드"),
-]
+] + pixelArt.effects.sorted { $0.key < $1.key }.map { FxMode(key: $0.key, title: $0.value.ko, enabled: $0.value.enabled) }
 
 final class ScreenFX {
     var windows: [NSWindow] = []
@@ -372,6 +423,7 @@ final class ScreenFX {
     let xmasDots: [CGImage]
     var snowOn = false, starsOn = false
     var natKind: FallKind? = nil          // clover / leaves / sakura 중 하나 (켜져 있을 때)
+    var natPixel: String? = nil           // natKind == .pixel 일 때 픽셀 효과 id
     var natFields: [SnowField] = []
     let natImages: [FallKind: [CGImage]], glintImage: CGImage
     /// 사용자가 고른 이모티콘 (이모티콘 효과)
@@ -688,7 +740,7 @@ final class ScreenFX {
                 v.layer!.addSublayer(f.root); starFields.append(f)
             }
             if let k = natKind {
-                let f = SnowField(size: sc.frame.size, kind: k)
+                let f = SnowField(size: sc.frame.size, kind: k, pixel: natPixel.flatMap { pixelArt.effects[$0] }, scale: sc.backingScaleFactor)
                 v.layer!.addSublayer(f.root); natFields.append(f)
             }
             if xmasOn {
@@ -780,6 +832,11 @@ final class App: NSObject, NSApplicationDelegate {
             if !ok { fails += 1 }
             print(ok ? "PASS" : "FAIL", "랜덤  체크=\(got)  나온 효과 \(picked.count)/\(want.count)개")
         }
+        do {   // 픽셀 그림: 앱 안의 자료를 읽었고, 그림마다 프레임이 있다
+            let counts = pixelArt.effects.map { id, e in "\(id)=\(pixelArt.images(e).map { $0.count })" }, ok = !pixelArt.effects.isEmpty && pixelArt.effects.values.allSatisfy { e in pixelArt.images(e).allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.width == e.size } } }
+            if !ok { fails += 1 }
+            print(ok ? "PASS" : "FAIL", "픽셀 효과", counts.joined(separator: " "))
+        }
         let xmasTitle = "특별 효과"
         func xmasState() -> NSControl.StateValue? { item.menu?.items.first(where: { $0.title == xmasTitle })?.state }
         for _ in 0..<3 {
@@ -809,8 +866,9 @@ final class App: NSObject, NSApplicationDelegate {
             try? SMAppService.mainApp.register()
         }
         let previewMode = CommandLine.arguments.first(where: { $0.hasPrefix("--fx-preview") }).map { String($0.dropFirst("--fx-preview".count)).trimmingCharacters(in: CharacterSet(charactersIn: "-")) }
-        if let pm = previewMode {   // --fx-preview[-stars|-clover|-leaves|-sakura]: 타자 없이 효과 시연
-            fx.snowOn = pm.isEmpty || pm == "snow"; fx.starsOn = pm == "stars"; fx.natKind = FallKind(rawValue: pm).flatMap { $0 == .snow || $0 == .stars ? nil : $0 }
+        if let pm = previewMode {   // --fx-preview[-stars|-clover|-leaves|-sakura|-retro]: 타자 없이 효과 시연 (숨긴 픽셀 효과도 볼 수 있다)
+            fx.natPixel = pixelArt.effects[pm] == nil ? nil : pm
+            fx.snowOn = pm.isEmpty || pm == "snow"; fx.starsOn = pm == "stars"; fx.natKind = fx.natPixel != nil ? .pixel : FallKind(rawValue: pm).flatMap { $0 == .snow || $0 == .stars ? nil : $0 }
             fx.rebuild()
             fx.previewUntil = ProcessInfo.processInfo.systemUptime + 8
         }
@@ -906,9 +964,10 @@ final class App: NSObject, NSApplicationDelegate {
     func applyFx() {
         let m = effectiveFxMode
         let wantSnow = m == "snow", wantStars = m == "stars", wantXmas = xmasOn || specialKey != nil   // 특별 효과 키가 있으면 폭죽 레이어가 필요
-        let wantNat: FallKind? = FallKind(rawValue: m).flatMap { $0 == .snow || $0 == .stars ? nil : $0 }
-        let structureChanged = fx.snowOn != wantSnow || fx.starsOn != wantStars || fx.xmasOn != wantXmas || fx.natKind != wantNat
-        fx.snowOn = wantSnow; fx.starsOn = wantStars; fx.xmasOn = wantXmas; fx.natKind = wantNat
+        let wantPixel: String? = pixelArt.effects[m] == nil ? nil : m
+        let wantNat: FallKind? = wantPixel != nil ? .pixel : FallKind(rawValue: m).flatMap { $0 == .snow || $0 == .stars ? nil : $0 }
+        let structureChanged = fx.snowOn != wantSnow || fx.starsOn != wantStars || fx.xmasOn != wantXmas || fx.natKind != wantNat || fx.natPixel != wantPixel
+        fx.snowOn = wantSnow; fx.starsOn = wantStars; fx.xmasOn = wantXmas; fx.natKind = wantNat; fx.natPixel = wantPixel
         if !xmasOn { word.reset() }
         let name = defaults.string(forKey: "fxTint") ?? "기본"
         fx.emoji = emojiName
@@ -919,7 +978,7 @@ final class App: NSObject, NSApplicationDelegate {
         updateIcon()
     }
     func updateIcon() {
-        let sym = ["snow": "snowflake", "emoji": "face.smiling", "stars": "sparkles", "clover": "leaf", "leaves": "leaf.fill", "sakura": "camera.macro", "bubble": "circle.dotted", "paws": "pawprint", "money": "banknote", "cherry": "heart.fill", "sports": "basketball", "fastfood": "fork.knife"][effectiveFxMode] ?? "moon.zzz"
+        let sym = ["snow": "snowflake", "emoji": "face.smiling", "stars": "sparkles", "clover": "leaf", "leaves": "leaf.fill", "sakura": "camera.macro", "bubble": "circle.dotted", "paws": "pawprint", "money": "banknote", "cherry": "heart.fill", "sports": "basketball", "fastfood": "fork.knife"][effectiveFxMode] ?? (fx.natPixel != nil ? "square.grid.3x3.fill" : "moon.zzz")
         // 메뉴바 높이(약 24pt) 안에서 낼 수 있는 가장 큰 크기로 그린다
         let cfg = NSImage.SymbolConfiguration(pointSize: 22, weight: .regular)
         let img = NSImage(systemSymbolName: sym, accessibilityDescription: "Typefall")?.withSymbolConfiguration(cfg)
