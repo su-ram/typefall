@@ -36,6 +36,9 @@ check('레인보우 = 파스텔 6색 배열', Array.isArray(T.TINTS.rainbow) && 
   check('레인보우 시뮬레이션 정상', tf.starsF.count > 0, true); }
 { const tf = new T.Typefall({ W: 800, H: 600, dpr: 1, createCanvas }); tf.setOptions({ tint: 'mint' });
   check('단색은 눈 스프라이트 1개', tf.spr.dots.length, 1); }
+{ const used = []; const cc = (w, h) => ({ width: w, height: h, getContext: () => new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { if (k === 'fillStyle') used.push(v); return true; } }) });
+  const tf = new T.Typefall({ W: 800, H: 600, dpr: 1, createCanvas: cc }), n = (tint) => { used.length = 0; tf.setOptions({ tint }); return tf.images().paws.length + ':' + used.includes('#8D6E63') + ':' + used.includes('#FFB3D1'); };
+  check('고양이 발자국: 고른 색을 따라감 (핑크·레인보우·기본)', [n('pink'), n('rainbow'), n('default')].join(' '), '1:false:true 6:false:true 4:true:false'); }
 // 이모티콘 효과: 고른 이모티콘이 스프라이트로 만들어져 떨어진다
 check('이모티콘 효과 목록에 노출', T.enabledEffects().some((e) => e.id === 'emoji'), true);
 check('firstEmoji: 첫 글자 덩어리만', [T.firstEmoji('🐱🐶'), T.firstEmoji('  🌸 x'), T.firstEmoji('👨‍👩‍👧')].join(), Intl.Segmenter ? '🐱,🌸,👨‍👩‍👧' : '🐱,🌸,👨');

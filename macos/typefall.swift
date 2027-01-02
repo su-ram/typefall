@@ -204,7 +204,7 @@ final class SnowField {
     }
 }
 
-/// 화면 효과 색상 (눈 + 별가루 공통). nil = 기본(별: 금색, 눈: 하늘색), 여러 개 = 입자마다 무작위로 섞음(레인보우)
+/// 화면 효과 색상 (눈, 별가루, 고양이 발자국). nil = 기본(별: 금색, 눈: 하늘색, 발자국: 네 가지 색), 여러 개 = 입자마다 무작위로 섞음(레인보우)
 let fxTints: [(String, [UInt32]?)] = [
     ("기본", nil), ("핑크", [0xFFB3D1]), ("민트", [0xB5EAD7]), ("라벤더", [0xC7B8FF]), ("피치", [0xFFD1B3]), ("노랑", [0xFFE08A]), ("스카이", [0xB3DEFF]),
     ("레인보우", [0xFFB3D1, 0xFFD1B3, 0xFFE08A, 0xB5EAD7, 0xB3DEFF, 0xC7B8FF]),   // 핑크·피치·노랑·민트·스카이·라벤더
@@ -236,19 +236,21 @@ final class ScreenFX {
     var natKind: FallKind? = nil          // snow·stars 가 아닌 효과 하나 (켜져 있을 때)
     var natPixel: String? = nil           // natKind == .pixel 일 때 픽셀 효과 id
     var natFields: [SnowField] = []
-    let natImages: [FallKind: [CGImage]], glintImage: CGImage
+    var natImages: [FallKind: [CGImage]]
+    let glintImage: CGImage
     /// 사용자가 고른 이모티콘 (이모티콘 효과)
     var emoji = defaultEmoji { didSet { if emoji != oldValue { emojiImages = [ScreenFX.makeEmoji(emoji)] } } }
     var emojiImages: [CGImage] = [ScreenFX.makeEmoji(defaultEmoji)]
     var dots: [CGImage]
     var starImages: [CGImage]
     var speckImages: [CGImage]
-    var tint: [UInt32]? = nil { didSet { dots = (tint ?? [0xBFE0FF]).map { ScreenFX.makeDot($0) }; (starImages, speckImages) = ScreenFX.makeStars(tint) } }
+    var tint: [UInt32]? = nil { didSet { dots = (tint ?? [0xBFE0FF]).map { ScreenFX.makeDot($0) }; (starImages, speckImages) = ScreenFX.makeStars(tint); natImages[.paws] = ScreenFX.makePaws(tint) } }
 
     init() {
         dots = [ScreenFX.makeDot(0xBFE0FF)]
         (starImages, speckImages) = ScreenFX.makeStars(nil)
         (natImages, glintImage) = ScreenFX.makeNature()
+        natImages[.paws] = ScreenFX.makePaws(nil)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.rebuild() }
     }
 
@@ -287,6 +289,15 @@ final class ScreenFX {
             specks.append(speck)
         }
         return (stars, specks)
+    }
+
+    /// 고양이 발자국: 고른 효과 색상을 따라간다. 기본이면 네 가지 색
+    static func makePaws(_ tint: [UInt32]?) -> [CGImage] {
+        (tint ?? [0x8D6E63, 0xF4A6B8, 0x9AA5B1, 0xFFB74D]).map { rgb in makeImage(32) { c in
+            c.translateBy(x: 16, y: 16); c.setFillColor(hex(rgb))
+            c.fillEllipse(in: CGRect(x: -7.5, y: -10, width: 15, height: 12))
+            for (x, y) in [(-8.0, 4.0), (-3.0, 9.0), (3.0, 9.0), (8.0, 4.0)] { c.fillEllipse(in: CGRect(x: x - 3, y: y - 3.8, width: 6, height: 7.6)) }
+        } }
     }
 
     /// 자연물 이미지(색상 옵션과 무관, 고유 색): 네잎클로버 / 벚꽃잎 등, 그리고 윤슬용 흰 십자 반짝임
@@ -351,12 +362,7 @@ final class ScreenFX {
             c.saveGState(); c.translateBy(x: cos(hl) * 7, y: sin(hl) * 7); c.rotate(by: hl + .pi / 2)
             c.setFillColor(CGColor(gray: 1, alpha: 0.9)); c.fillEllipse(in: CGRect(x: -3.2 * hs, y: -1.8 * hs, width: 6.4 * hs, height: 3.6 * hs)); c.restoreGState()
         } }
-        let paws = [0x8D6E63, 0xF4A6B8, 0x9AA5B1, 0xFFB74D].map { rgb in makeImage(32) { c in
-            c.translateBy(x: 16, y: 16); c.setFillColor(hex(UInt32(rgb)))
-            c.fillEllipse(in: CGRect(x: -7.5, y: -10, width: 15, height: 12))
-            for (x, y) in [(-8.0, 4.0), (-3.0, 9.0), (3.0, 9.0), (8.0, 4.0)] { c.fillEllipse(in: CGRect(x: x - 3, y: y - 3.8, width: 6, height: 7.6)) }
-        } }
-        return ([.clover: clovers, .sakura: petals, .bubble: bubbles, .paws: paws, .money: notes], glint)
+        return ([.clover: clovers, .sakura: petals, .bubble: bubbles, .money: notes], glint)
     }
 
     static func makeEmoji(_ e: String) -> CGImage {
