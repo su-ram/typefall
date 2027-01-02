@@ -36,11 +36,11 @@ function readPng(buf) {
 
 function readPalette(file) {
   const colors = fs.readFileSync(file, 'utf8').split(/\s+/).filter(Boolean).map((c) => c.replace('#', '').toUpperCase());
-  if (!colors.length || colors.length > 16 || colors.some((c) => !/^[0-9A-F]{6}$/.test(c)) || new Set(colors).size !== colors.length) throw new Error('palette.hex: 서로 다른 여섯 자리 색을 1~16개 적어 주세요');
+  if (!colors.length || colors.length > 36 || colors.some((c) => !/^[0-9A-F]{6}$/.test(c)) || new Set(colors).size !== colors.length) throw new Error('palette.hex: 서로 다른 여섯 자리 색을 1~36개 적어 주세요');
   return colors;
 }
 
-/** 그림 하나 → 프레임마다 글자 size×size 개. '.' = 투명, 0~f = 팔레트 번호 */
+/** 그림 하나 → 프레임마다 글자 size×size 개. '.' = 투명, 0~9a~z = 팔레트 번호 */
 function toFrames(png, size, palette) {
   const { width, height, rgba } = png;
   if (height !== size || !width || width % size) throw new Error(`크기가 ${width}×${height} 입니다. 높이 ${size}, 너비는 ${size}의 배수여야 합니다`);
@@ -53,7 +53,7 @@ function toFrames(png, size, palette) {
       const hex = rgba.toString('hex', o, o + 3).toUpperCase(), k = palette.indexOf(hex);
       if (k < 0) throw new Error(`${at}: 팔레트에 없는 색 ${hex}`);
       if (x === 0 || y === 0 || x === size - 1 || y === size - 1) throw new Error(`${at}: 둘레 한 칸은 비워야 합니다`);
-      out += k.toString(16);
+      out += k.toString(36);
     }
     return out;
   });
@@ -61,20 +61,22 @@ function toFrames(png, size, palette) {
 
 const isRange = (r) => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] <= r[1];
 function load(artDir = path.join(ROOT, 'art')) {
-  const palette = readPalette(path.join(artDir, 'palette.hex'));
+  const shared = readPalette(path.join(artDir, 'palette.hex'));
   const effects = {};
   for (const id of fs.readdirSync(artDir).sort()) {
     const dir = path.join(artDir, id);
     if (!fs.statSync(dir).isDirectory()) continue;
     const e = JSON.parse(fs.readFileSync(path.join(dir, 'effect.json'), 'utf8'));
-    const ok = /^[a-z][a-z0-9]*$/.test(id) && e.ko && e.en && typeof e.enabled === 'boolean' && [e.size, e.dot, e.frameMs, e.max].every((n) => Number.isInteger(n) && n > 0) && isRange(e.vy) && isRange(e.drift) && Array.isArray(e.sprites) && e.sprites.length;
+    const ok = /^[a-z][a-z0-9]*$/.test(id) && e.ko && e.en && typeof e.enabled === 'boolean' && [e.size, e.dot, e.frameMs, e.max].every((n) => Number.isInteger(n) && n > 0) && isRange(e.vy) && isRange(e.drift) && Array.isArray(e.sprites) && e.sprites.length &&
+      (!e.weights || (e.weights.length === e.sprites.length && e.weights.every((n) => Number.isInteger(n) && n > 0)));
     if (!ok) throw new Error(`art/${id}/effect.json: 빠졌거나 잘못된 항목이 있습니다`);
+    const own = path.join(dir, 'palette.hex'), palette = fs.existsSync(own) ? readPalette(own) : shared;   // 색을 따로 쓰는 효과는 폴더 안에 palette.hex 를 둔다
     const sprites = e.sprites.map((name) => {
       try { return toFrames(readPng(fs.readFileSync(path.join(dir, name))), e.size, palette); } catch (err) { throw new Error(`art/${id}/${name}: ${err.message}`); }
     });
-    effects[id] = { ko: e.ko, en: e.en, enabled: e.enabled, size: e.size, dot: e.dot, frameMs: e.frameMs, max: e.max, vy: e.vy, drift: e.drift, sprites };
+    effects[id] = { ko: e.ko, en: e.en, enabled: e.enabled, size: e.size, dot: e.dot, frameMs: e.frameMs, max: e.max, vy: e.vy, drift: e.drift, weights: e.weights || e.sprites.map(() => 1), palette: palette.map((c) => '#' + c), sprites };
   }
-  return { palette: palette.map((c) => '#' + c), effects };
+  return { effects };
 }
 
 /** 엔진 소스의 표시줄 사이를 새 그림 자료로 바꾼 전체 소스 */
@@ -85,7 +87,7 @@ function inject(source, art) {
     const { sprites, ...rest } = e;
     return `    ${id}: { ${Object.entries(rest).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(', ')}, sprites: [\n${sprites.map((fr) => `      [${fr.map((s) => `\n        '${s}'`).join(',')}],\n`).join('')}    ] },\n`;
   });
-  return source.slice(0, a) + BEGIN + `  const PIXEL = { palette: ${JSON.stringify(art.palette)}, effects: {\n${lines.join('')}  } };\n` + source.slice(b);
+  return source.slice(0, a) + BEGIN + `  const PIXEL = { effects: {\n${lines.join('')}  } };\n` + source.slice(b);
 }
 
 /** 맥 앱용 JSON (build.sh 가 앱 안에 넣는다) */

@@ -1,0 +1,13 @@
+{
+  "ko": "픽셀 꽃밭",
+  "en": "Pixel garden",
+  "enabled": true,
+  "size": 24,
+  "dot": 2,
+  "frameMs": 150,
+  "max": 60,
+  "vy": [30, 58],
+  "drift": [14, 32],
+  "sprites": ["petal.png", "blossom.png", "daisy.png", "buttercup.png", "tulip-pink.png", "tulip-yellow.png", "chick.png", "bunny.png", "bear.png"],
+  "weights": [7, 3, 2, 2, 1, 1, 1, 1, 1]
+}
