@@ -67,9 +67,10 @@
   });
 
   try {
-    chrome.storage.sync.get(DEFAULTS, (v) => { settings = { ...DEFAULTS, ...v }; if (tf) tf.setOptions(settings); });
+    chrome.storage.sync.get(DEFAULTS, (v) => { settings = { ...DEFAULTS, ...v, mode: TF.normMode(v.mode) }; if (tf) tf.setOptions(settings); });
     chrome.storage.onChanged.addListener((ch) => {
       for (const k in ch) settings[k] = ch[k].newValue;
+      settings.mode = TF.normMode(settings.mode);
       if (tf) tf.setOptions(settings);
       if (!settings.xmas) frameWord.reset();
     });

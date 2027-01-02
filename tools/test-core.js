@@ -1,6 +1,11 @@
+const fs = require('fs'), path = require('path');
 const T = require('../shared/typefall-core.js');
 let fails = 0;
 const check = (n, got, want) => { const ok = typeof want === 'function' ? want(got) : got === want; if (!ok) fails++; console.log(ok ? 'PASS' : 'FAIL', n, '→', got); };
+
+// 0. 크롬 확장은 공용 엔진의 사본을 저장소에 함께 둔다 → 다르면 실패. 맞추기: cp shared/typefall-core.js chrome/typefall-core.js
+{ const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8').replace(/\r\n/g, '\n');
+  check('chrome/typefall-core.js 가 shared 와 같음', read('chrome/typefall-core.js') === read('shared/typefall-core.js'), true); }
 
 // 가짜 캔버스(그리기 호출만 흡수)
 const ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
@@ -113,6 +118,8 @@ for (const m of T.NATURE_KINDS) {
   check('기본: 지정 키 없음 → 반응 없음', tf.key('KeyJ'), false);
   tf.setOptions({ specialKey: 'KeyJ' });
   check('지정 키 → 효과', tf.key('KeyJ'), true); check('효과 발생', tf.xmas.active, true); check('다른 키는 무시', tf.key('KeyK'), false); }
+// 저장된 효과 id: 지워졌거나 꺼진 효과는 기본(눈)으로
+check('normMode: 삭제·꺼진·빈 값 → snow, 나머지는 그대로', ['paperplane', 'ribbon', undefined, 'off', 'sakura'].map(T.normMode).join(), 'snow,snow,snow,off,sakura');
 // 효과 메타데이터(내부용): 모든 효과가 정의돼 있고 enabled 만 목록에 나온다
 { const ids = T.EFFECTS.map((e) => e.id), known = ['snow', 'stars', ...T.NATURE_KINDS];
   check('메타데이터에 모든 효과가 있음', known.every((k) => ids.includes(k)) && ids.every((k) => known.includes(k)), true);
