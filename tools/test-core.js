@@ -73,8 +73,8 @@ check('지운 효과가 남아 있지 않음', ['leaves', 'cherry', 'sports', 'f
     const c = new Proxy({}, { get: (t, k) => (k === 'drawImage' ? (...a) => calls.push([...a.slice(1), smooth, xf]) : k === 'setTransform' ? (...a) => { xf = a.join(); } : () => {}), set: (t, k, v) => { if (k === 'imageSmoothingEnabled') smooth = v; return true; } });
     const tf = new T.Typefall({ W: 800, H: 600, dpr, createCanvas }); tf.setOptions({ mode: id });
     let t = 0; for (let i = 0; i < 600; i++) { t += 16; if (i % 6 === 0) tf.hit(t); tf.update(0.016, t); tf.draw(c); }
-    const ok = calls.length > 0 && calls.every(([sx, sy, sw, sh, x, y, w, h, s, m]) => sx % e.size === 0 && sy === 0 && sw === e.size && sh === e.size && Number.isInteger(x) && Number.isInteger(y) && w === h && w % e.size === 0 && s === false && m === '1,0,0,1,0,0');
-    check(`${id} 배율 ${dpr}: 정수배·정수 위치·부드럽게 하기 끔`, ok, true);
+    const ok = calls.length > 0 && calls.every(([sx, sy, sw, sh, x, y, w, h, s, m]) => sx % sw === 0 && sy === 0 && sw === sh && sw % e.size === 0 && sw >= w && sw - w < e.size && Number.isInteger(x) && Number.isInteger(y) && w === h && Math.abs(w - e.size * e.dot * dpr) <= 0.5 && s === (w !== sw) && m === '1,0,0,1,0,0');
+    check(`${id} 배율 ${dpr}: 정한 크기·정수 위치·정수배면 부드럽게 하기 끔`, ok, true);
   } }
 // 배포 버전: 맥과 윈도우가 같은 버전이어야 한다
 { const V = require('./version.js'), list = V.read();

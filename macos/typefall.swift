@@ -40,7 +40,7 @@ func hex(_ v: UInt32) -> CGColor {
 /// 글자 하나가 점 하나: '.' = 투명, 0~9a~z = 팔레트 번호. 프레임마다 size×size 글자.
 struct PixelEffect: Decodable {
     let ko: String, en: String, enabled: Bool
-    let size: Int, dot: Int, frameMs: Int, max: Int
+    let size: Int, dot: Double, frameMs: Int, max: Int
     let vy: [Double], drift: [Double]
     let weights: [Int]          // 클수록 자주 나온다
     let palette: [String]
@@ -54,15 +54,15 @@ let pixelArt: PixelArt = {
     return art
 }()
 extension PixelArt {
-    /// 그림마다 프레임 이미지 목록. 점 하나 = 이미지 1픽셀, 키우기는 레이어가 정수배로 한다
-    func images(_ e: PixelEffect) -> [[CGImage]] {
+    /// 그림마다 프레임 이미지 목록. 점 하나 = 이미지 k×k 픽셀
+    func images(_ e: PixelEffect, k zoom: Int = 1) -> [[CGImage]] {
         let colors = e.palette.map { hex(UInt32($0.dropFirst(), radix: 16) ?? 0) }
         return e.sprites.map { $0.map { dots in
-            let c = CGContext(data: nil, width: e.size, height: e.size, bitsPerComponent: 8, bytesPerRow: 0,
+            let c = CGContext(data: nil, width: e.size * zoom, height: e.size * zoom, bitsPerComponent: 8, bytesPerRow: 0,
                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             for (i, ch) in dots.enumerated() {
                 guard let k = Int(String(ch), radix: 36), k < colors.count else { continue }
-                c.setFillColor(colors[k]); c.fill(CGRect(x: i % e.size, y: e.size - 1 - i / e.size, width: 1, height: 1))   // 그림은 위에서부터, 좌표는 아래에서부터
+                c.setFillColor(colors[k]); c.fill(CGRect(x: i % e.size * zoom, y: (e.size - 1 - i / e.size) * zoom, width: zoom, height: zoom))   // 그림은 위에서부터, 좌표는 아래에서부터
             }
             return c.makeImage()!
         } }
@@ -90,11 +90,15 @@ final class SnowField {
     }
     let pixel: PixelEffect?, pixelImages: [[CGImage]]   // kind == .pixel 일 때만. 자주 나오는 그림은 여러 번 들어 있다
     let scale: Double                                    // 화면 배율(1pt = 기기 픽셀 몇 개). 픽셀 그림을 기기 픽셀에 맞추는 데 쓴다
+    /// 픽셀 그림 한 변의 크기(pt). 가운데를 기기 픽셀에 맞추므로, 가장자리도 맞게 기기 픽셀 짝수 개로 한다
+    var pixelSide: Double { pixel.map { Swift.max(Double($0.size), (Double($0.size) * $0.dot * scale / 2).rounded() * 2) / scale } ?? 0 }
+    /// 점 하나가 기기 픽셀 정수 개인가. 아니면(dot 1.4 등) 한 단계 크게 그린 그림을 살짝 줄여 보여 준다
+    let pixelExact: Bool
     var cfg: Cfg {
         switch kind {
         case .pixel:   // 돌리거나 아무 크기로 늘리지 않는다
             guard let p = pixel else { return Cfg(max: 0, size: 1...1, vy: 1...1, drift: 0...0, spin: 0...0) }
-            let s = Double(p.size * p.dot)
+            let s = pixelSide
             return Cfg(max: p.max, size: s...s, vy: p.vy[0]...p.vy[1], drift: p.drift[0]...p.drift[1], spin: 0...0, alpha: 1...1)
         case .emoji: return Cfg(max: 40, size: 20...32, vy: 45...90, drift: 15...35, spin: -1.5...1.5, rot: true)
         case .snow: return Cfg(max: 70, size: 6...14, vy: 55...100, drift: 6...20, spin: -1.5...1.5)
@@ -116,7 +120,9 @@ final class SnowField {
 
     init(size: CGSize, kind: FallKind, pixel: PixelEffect? = nil, scale: CGFloat = 2) {
         self.size = size; self.kind = kind; self.pixel = pixel; self.scale = Double(scale)
-        pixelImages = pixel.map { e in zip(pixelArt.images(e), e.weights).flatMap { Array(repeating: $0, count: $1) } } ?? []
+        let dotPx = (pixel?.dot ?? 1) * Double(scale), zoom = Swift.max(1, Int((dotPx - 1e-6).rounded(.up)))
+        pixelExact = Double(zoom) == dotPx
+        pixelImages = pixel.map { e in zip(pixelArt.images(e, k: zoom), e.weights).flatMap { Array(repeating: $0, count: $1) } } ?? []
         root.frame = CGRect(origin: .zero, size: size)
     }
 
@@ -130,7 +136,7 @@ final class SnowField {
             if kind == .pixel {
                 guard let fr = pixelImages.randomElement(), !fr.isEmpty else { continue }
                 f.frames = fr; f.layer.contents = fr[0]
-                f.layer.magnificationFilter = .nearest; f.layer.minificationFilter = .nearest   // 점이 뭉개지지 않게 부드럽게 늘리기를 끈다
+                f.layer.magnificationFilter = .nearest; f.layer.minificationFilter = pixelExact ? .nearest : .linear   // 점이 뭉개지지 않게 부드럽게 늘리기를 끈다
             } else { f.layer.contents = images.randomElement()! }
             f.layer.bounds = CGRect(x: 0, y: 0, width: d, height: d)
             if let pa = c.popAt { f.popAt = Double.random(in: 0...1) < 0.6 ? Double.random(in: 0.12...pa) : pa }   // 방울의 60%는 중간에서 터짐

@@ -65,7 +65,7 @@
   // ── 픽셀 효과: 그림은 art/ 의 PNG 가 원본 ('.' = 투명, 0~9a~z = 팔레트 번호, 프레임마다 글자 size×size 개) ──
   // <pixel-art> node tools/build-art.js 가 쓰는 부분. 직접 고치지 않는다
   const PIXEL = { effects: {
-    garden: { ko: "픽셀 꽃밭", en: "Pixel garden", enabled: true, size: 24, dot: 2, frameMs: 150, max: 60, vy: [30,58], drift: [14,32], weights: [7,3,2,2,1,1,1,1,1], palette: ["#5A3A4C","#8A4A68","#FFFFFF","#DCD3E8","#FFD3E0","#FFA3C0","#E96C97","#FFE27A","#FFC94A","#F29A3E","#CF9665","#F5CFA6","#BCE68A","#74C365","#3F9160","#BFE6FA","#6FB4EA","#DCC6F8","#B596E6","#3B2536","#A8662A"], sprites: [
+    garden: { ko: "픽셀 꽃밭", en: "Pixel garden", enabled: true, size: 24, dot: 1.4, frameMs: 150, max: 60, vy: [30,58], drift: [14,32], weights: [7,3,2,2,1,1,1,1,1], palette: ["#5A3A4C","#8A4A68","#FFFFFF","#DCD3E8","#FFD3E0","#FFA3C0","#E96C97","#FFE27A","#FFC94A","#F29A3E","#CF9665","#F5CFA6","#BCE68A","#74C365","#3F9160","#BFE6FA","#6FB4EA","#DCC6F8","#B596E6","#3B2536","#A8662A"], sprites: [
       [
         '...........................................................................................................................................................11.....................1441..................1.14441................121144441..............1222244441...............1222444441..............1244444451..............1444445551...............14455551.................115551....................111..................................................................................................................................................................................',
         '.................................................................................................................................................................................11.....................14411...................144441.................11144441...............1222244451...............1224444551...............124445551................1145551...................1111.........................................................................................................................................................................................................',
@@ -163,15 +163,15 @@
     ] },
   } };
   // </pixel-art>
-  /** 픽셀 효과 하나의 그림들. 점 하나 = 캔버스 1px 로 두고, 그릴 때 정수배로만 키운다 */
+  /** 픽셀 효과 하나의 그림들. strip(k) = 점 하나를 k×k 픽셀로 또렷하게 키운 프레임 띠 */
   const pixelSprites = (createCanvas, e) => e.sprites.flatMap((frames, k) => {
-    let strip = null;
-    const paint = () => {
-      const n = e.size, c = createCanvas(n * frames.length, n), x = c.getContext('2d');
-      frames.forEach((dots, f) => { for (let i = 0; i < dots.length; i++) if (dots[i] !== '.') { x.fillStyle = e.palette[parseInt(dots[i], 36)]; x.fillRect(f * n + (i % n), (i / n) | 0, 1, 1); } });
+    const strips = {};
+    const paint = (k) => {
+      const n = e.size, c = createCanvas(n * k * frames.length, n * k), x = c.getContext('2d');
+      frames.forEach((dots, f) => { for (let i = 0; i < dots.length; i++) if (dots[i] !== '.') { x.fillStyle = e.palette[parseInt(dots[i], 36)]; x.fillRect((f * n + (i % n)) * k, ((i / n) | 0) * k, k, k); } });
       return c;
     };
-    const sprite = { frames: frames.length, get strip() { return strip || (strip = paint()); } };   // 처음 떨어질 때 그린다. 고르지 않은 효과는 그리지 않는다
+    const sprite = { frames: frames.length, strip: (k) => strips[k] || (strips[k] = paint(k)) };   // 처음 떨어질 때 그린다. 고르지 않은 효과는 그리지 않는다
     return Array(e.weights[k]).fill(sprite);   // weights 가 클수록 자주 나온다
   });
 
@@ -347,13 +347,16 @@
       });
       this.dust = this.dust.filter((p) => { p.life -= dt; p.y += p.vy * dt; return p.life > 0; });
     }
-    /** 점이 뭉개지지 않게: 점 하나를 기기 픽셀 정수 개로, 위치도 기기 픽셀에 맞추고, 부드럽게 하기를 끈다 */
+    /**
+     * 점이 뭉개지지 않게: 위치와 전체 크기를 기기 픽셀에 맞춘다. 점 하나가 기기 픽셀 정수 개면 그대로 그리고,
+     * 아니면(dot 1.4 등) 한 단계 큰 정수배로 또렷하게 키운 그림을 목표 크기로 살짝 줄인다.
+     */
     drawPixel(ctx, dpr) {
-      const { size, dot, frameMs } = this.cfg.pixel, w = size * Math.max(1, Math.round(dot * dpr));
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1;
+      const { size, dot, frameMs } = this.cfg.pixel, k = Math.max(1, Math.ceil(dot * dpr - 1e-6)), w = Math.max(size, Math.round(size * dot * dpr)), s = size * k;
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = w !== s; ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = 1;
       for (const f of this.flakes) {
         const { strip, frames } = f.img, i = Math.floor((f.age * 1000) / frameMs + f.phase * 10) % frames;   // phase 로 시작 프레임을 흩뜨림
-        ctx.drawImage(strip, i * size, 0, size, size, Math.round(f.x * dpr - w / 2), Math.round(f.y * dpr - w / 2), w, w);
+        ctx.drawImage(strip(k), i * s, 0, s, s, Math.round(f.x * dpr - w / 2), Math.round(f.y * dpr - w / 2), w, w);
       }
       ctx.restore();
     }

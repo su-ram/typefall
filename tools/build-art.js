@@ -67,7 +67,7 @@ function load(artDir = path.join(ROOT, 'art')) {
     const dir = path.join(artDir, id);
     if (!fs.statSync(dir).isDirectory()) continue;
     const e = JSON.parse(fs.readFileSync(path.join(dir, 'effect.json'), 'utf8'));
-    const ok = /^[a-z][a-z0-9]*$/.test(id) && e.ko && e.en && typeof e.enabled === 'boolean' && [e.size, e.dot, e.frameMs, e.max].every((n) => Number.isInteger(n) && n > 0) && isRange(e.vy) && isRange(e.drift) && Array.isArray(e.sprites) && e.sprites.length &&
+    const ok = /^[a-z][a-z0-9]*$/.test(id) && e.ko && e.en && typeof e.enabled === 'boolean' && [e.size, e.frameMs, e.max].every((n) => Number.isInteger(n) && n > 0) && Number.isFinite(e.dot) && e.dot > 0 && isRange(e.vy) && isRange(e.drift) && Array.isArray(e.sprites) && e.sprites.length &&
       (!e.weights || (e.weights.length === e.sprites.length && e.weights.every((n) => Number.isInteger(n) && n > 0)));
     if (!ok) throw new Error(`art/${id}/effect.json: 빠졌거나 잘못된 항목이 있습니다`);
     const own = path.join(dir, 'palette.hex'), palette = fs.existsSync(own) ? readPalette(own) : shared;   // 색을 따로 쓰는 효과는 폴더 안에 palette.hex 를 둔다
