@@ -65,6 +65,12 @@ cd macos
 
 > 릴리스 빌드는 ad-hoc 서명이며 Apple 공증을 받지 않았습니다. 공증 빌드는 추후 제공 예정입니다.
 
+## 배포
+
+1. `node tools/version.js 0.3.1` — 맥, 윈도우, 크롬의 버전을 한 번에 바꿉니다. 숫자 없이 실행하면 서로 같은지만 확인합니다.
+2. `node tools/test-core.js`가 통과하면 커밋하고 `main`에 병합합니다.
+3. Actions 탭 → **Release & Homebrew** → **Run workflow**. 맥 앱을 빌드해 Releases와 Homebrew에 올리고, 이어서 윈도우 설치 파일을 빌드해 같은 Releases에 붙입니다.
+
 ## 구조
 
 | 폴더 | 내용 |
