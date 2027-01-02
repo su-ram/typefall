@@ -122,6 +122,7 @@ for (const m of T.NATURE_KINDS) {
 // 픽셀 효과: art/ 의 그림과 엔진 안의 자료가 같아야 하고, 점이 뭉개지지 않게 그려야 한다
 { const A = require('./build-art.js'), src = fs.readFileSync(path.join(__dirname, '../shared/typefall-core.js'), 'utf8').replace(/\r\n/g, '\n');
   check('엔진의 픽셀 그림이 art/ 와 같음 (다르면 node tools/build-art.js)', A.inject(src, A.load()) === src, true);
+  check('맥의 픽셀 그림이 art/ 와 같음', fs.readFileSync(path.join(__dirname, '../macos/pixel-art.json'), 'utf8').replace(/\r\n/g, '\n') === A.macJson(A.load()), true);
   for (const id of Object.keys(T.PIXEL.effects)) for (const dpr of [1, 1.25, 1.5, 2]) {
     const e = T.PIXEL.effects[id], calls = []; let smooth = true, xf = null;
     const c = new Proxy({}, { get: (t, k) => (k === 'drawImage' ? (...a) => calls.push([...a.slice(1), smooth, xf]) : k === 'setTransform' ? (...a) => { xf = a.join(); } : () => {}), set: (t, k, v) => { if (k === 'imageSmoothingEnabled') smooth = v; return true; } });
