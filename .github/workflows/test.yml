@@ -1,0 +1,77 @@
+# 모든 PR의 모든 커밋에 테스트와 앱 빌드를 돌린다. 비밀 값은 쓰지 않는다.
+# 포크에서 온 PR은 읽기 권한만 받고, 비밀 값은 전달되지 않는다.
+name: Test
+on:
+  pull_request:
+  workflow_dispatch: # 깃헙 토큰이 만든 에이전트 PR은 여기로 시작한다
+permissions: {}
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node tools/test-core.js
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+      - run: npm ci && npm test && npm run dist
+        working-directory: windows
+        shell: bash
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./macos/build.sh
+
+  # 병합 규칙은 이 이름(test) 하나만 본다. 바꾸지 않는다. 위의 작업이 하나라도 성공하지 못하면 실패한다.
+  test:
+    needs: [core, windows, macos]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - env:
+          OK: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+        run: '[ "$OK" = true ]'
+
+  # workflow_dispatch 로 돈 결과는 PR의 검사로 세지 않는다. 그래서 같은 이름의 커밋 상태로 남긴다.
+  report:
+    needs: test
+    if: always() && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Record the result on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.test.result == 'success' && 'success' || 'failure' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$STATE" -f context=test -f target_url="$RUN_URL" --silent
