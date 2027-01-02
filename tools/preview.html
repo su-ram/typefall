@@ -105,7 +105,7 @@ footer{padding-block:30px 40px}
     x.fillStyle = css.getPropertyValue('--night'); x.fillRect(cv.width / 2, 0, cv.width, cv.height);
     const imgs = uniq(sheet.images()[id]).slice(0, px ? 8 : 6), cfg = TF.FALL[id], real = (cfg.size[0] + cfg.size[1]) / 2;
     const at = (im, cx, cy, size) => {
-      if (px) { const k = Math.max(1, Math.round(size * d / px.size)), w = k * px.size; x.imageSmoothingEnabled = false; x.drawImage(im.strip, 0, 0, px.size, px.size, Math.round(cx * d - w / 2), Math.round(cy * d - w / 2), w, w); }
+      if (px) { const k = Math.max(1, Math.round(size * d / px.size)), w = k * px.size; x.imageSmoothingEnabled = false; x.drawImage(im.strip(1), 0, 0, px.size, px.size, Math.round(cx * d - w / 2), Math.round(cy * d - w / 2), w, w); }
       else { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, (cx - size / 2) * d, (cy - size / 2) * d, size * d, size * d); }
     };
     for (const half of [0, 1]) {
